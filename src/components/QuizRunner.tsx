@@ -1,0 +1,1019 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  CheckCircle2,
+  Clock,
+  Eraser,
+  Flag,
+  Grid2x2,
+  HelpCircle,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import type {
+  ActiveQuizSession,
+  BookmarkItem,
+  OptionKey,
+  ParsedQuestion,
+  QuestionOutcome,
+  QuizAttemptRecord,
+} from '../types/pyq';
+import { SUBJECT_LABELS } from '../utils/questionParser';
+import { formatDurationMMSS } from '../utils/quizEngine';
+
+interface QuizRunnerProps {
+  session: ActiveQuizSession;
+  bookmarks: Record<string, BookmarkItem>;
+  onToggleBookmark: (q: ParsedQuestion) => void;
+  onCompleteSession: (
+    attempt: Omit<QuizAttemptRecord, 'id' | 'userId' | 'createdAtMs'>,
+    results: Array<{ question: ParsedQuestion; outcome: QuestionOutcome }>
+  ) => void;
+  onExit: () => void;
+}
+
+const OPTION_KEYS: OptionKey[] = ['a', 'b', 'c', 'd'];
+
+export function QuizRunner({
+  session,
+  bookmarks,
+  onToggleBookmark,
+  onCompleteSession,
+  onExit,
+}: QuizRunnerProps) {
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, OptionKey>>({});
+  const [markedForReview, setMarkedForReview] = useState<Record<string, boolean>>({});
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const [paletteSheetOpen, setPaletteSheetOpen] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<
+    'all' | 'incorrect' | 'unanswered' | 'correct' | 'bookmarked'
+  >('all');
+
+  const questions = session.questions;
+  const currentQ = questions[currentIdx];
+
+  useEffect(() => {
+    if (submitted) return;
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => {
+        const next = prev + 1;
+        if (session.timed && next >= session.durationSec) {
+          return session.durationSec;
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [submitted, session.timed, session.durationSec]);
+
+  useEffect(() => {
+    if (!submitted && session.timed && elapsedSec >= session.durationSec) {
+      finalizeSubmission(session.durationSec);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsedSec, submitted, session.timed, session.durationSec]);
+
+  function isCorrectSelection(q: ParsedQuestion, selected?: OptionKey): boolean {
+    if (!selected) return false;
+    return q.correctOptions.includes(selected);
+  }
+
+  function finalizeSubmission(finalElapsedSec: number) {
+    if (submitted) return;
+    setSubmitted(true);
+    setConfirmSubmitOpen(false);
+    setPaletteSheetOpen(false);
+
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let unansweredCount = 0;
+    const questionResults: Array<{ question: ParsedQuestion; outcome: QuestionOutcome }> = [];
+
+    for (const q of questions) {
+      const chosen = answers[q.id];
+      if (!chosen) {
+        unansweredCount += 1;
+      } else if (q.answerStatus === 'dropped') {
+        correctCount += 1;
+        questionResults.push({ question: q, outcome: 'correct' });
+      } else if (isCorrectSelection(q, chosen)) {
+        correctCount += 1;
+        questionResults.push({ question: q, outcome: 'correct' });
+      } else {
+        incorrectCount += 1;
+        questionResults.push({ question: q, outcome: 'incorrect' });
+      }
+    }
+
+    const posMark = session.negativeMarking ? 2 : 1;
+    const negMark = session.negativeMarking ? 2 / 3 : 0;
+    const rawScore = correctCount * posMark - incorrectCount * negMark;
+    const maxScore = questions.length * posMark;
+
+    onCompleteSession(
+      {
+        mode: session.mode,
+        title: session.title,
+        dateKey: session.dateKey,
+        score: Number(rawScore.toFixed(2)),
+        maxScore: Number(maxScore.toFixed(2)),
+        correctCount,
+        incorrectCount,
+        unansweredCount,
+        totalQuestions: questions.length,
+        timeSpentSec: Math.max(1, finalElapsedSec),
+        negativeMarking: session.negativeMarking,
+      },
+      questionResults
+    );
+  }
+
+  function handleSelectOption(opt: OptionKey) {
+    if (submitted) return;
+    if (session.instantFeedback && revealedIds[currentQ.id]) return;
+
+    setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
+    if (session.instantFeedback) {
+      setRevealedIds((prev) => ({ ...prev, [currentQ.id]: true }));
+    }
+  }
+
+  function handleClearResponse() {
+    if (submitted) return;
+    if (session.instantFeedback && revealedIds[currentQ.id]) return;
+    setAnswers((prev) => {
+      const next = { ...prev };
+      delete next[currentQ.id];
+      return next;
+    });
+  }
+
+  const summary = useMemo(() => {
+    let answered = 0;
+    let review = 0;
+    let correct = 0;
+    let incorrect = 0;
+    let unanswered = 0;
+
+    for (const q of questions) {
+      const sel = answers[q.id];
+      if (markedForReview[q.id]) review += 1;
+      if (!sel) {
+        unanswered += 1;
+      } else {
+        answered += 1;
+        if (q.answerStatus === 'dropped' || isCorrectSelection(q, sel)) {
+          correct += 1;
+        } else {
+          incorrect += 1;
+        }
+      }
+    }
+    const pos = session.negativeMarking ? 2 : 1;
+    const neg = session.negativeMarking ? 2 / 3 : 0;
+    const score = Number((correct * pos - incorrect * neg).toFixed(2));
+    const maxScore = Number((questions.length * pos).toFixed(2));
+    const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : 0;
+
+    return { answered, review, correct, incorrect, unanswered, score, maxScore, accuracy };
+  }, [questions, answers, markedForReview, session.negativeMarking]);
+
+  const subjectBreakdown = useMemo(() => {
+    const map: Record<string, { label: string; total: number; correct: number; incorrect: number }> =
+      {};
+    for (const q of questions) {
+      if (!map[q.subjectSlug]) {
+        map[q.subjectSlug] = {
+          label: SUBJECT_LABELS[q.subjectSlug],
+          total: 0,
+          correct: 0,
+          incorrect: 0,
+        };
+      }
+      map[q.subjectSlug].total += 1;
+      const sel = answers[q.id];
+      if (sel) {
+        if (q.answerStatus === 'dropped' || isCorrectSelection(q, sel)) {
+          map[q.subjectSlug].correct += 1;
+        } else {
+          map[q.subjectSlug].incorrect += 1;
+        }
+      }
+    }
+    return Object.values(map);
+  }, [questions, answers]);
+
+  const filteredReviewQuestions = useMemo(() => {
+    return questions.filter((q) => {
+      const sel = answers[q.id];
+      const isRight = sel && (q.answerStatus === 'dropped' || isCorrectSelection(q, sel));
+      if (reviewFilter === 'correct') return Boolean(isRight);
+      if (reviewFilter === 'incorrect') return Boolean(sel && !isRight);
+      if (reviewFilter === 'unanswered') return !sel;
+      if (reviewFilter === 'bookmarked') return Boolean(bookmarks[q.id]);
+      return true;
+    });
+  }, [questions, answers, reviewFilter, bookmarks]);
+
+  if (!currentQ) {
+    return (
+      <div className="max-w-3xl mx-auto py-12 px-4">
+        <div className="civix-glass rounded-2xl p-8 text-center space-y-4">
+          <p className="text-sm text-[#94A3B8]">No questions matched this configuration.</p>
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl cursor-pointer"
+          >
+            Back to Civix
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // --- POST-QUIZ SCORECARD & FULL REVIEW ---
+  if (submitted) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-nav-safe space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
+              Session Complete · {session.dateKey}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F4F7FB] mt-1">
+              {session.title}
+            </h1>
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={onExit}
+            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.5)] cursor-pointer"
+          >
+            Return to Civix
+          </motion.button>
+        </div>
+
+        {/* Scorecard Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="civix-glass-elevated rounded-2xl p-4 sm:p-5">
+            <div className="text-xs font-medium text-[#94A3B8]">Final Score</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1">
+              {summary.score}{' '}
+              <span className="text-sm font-normal text-[#94A3B8]">/ {summary.maxScore}</span>
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1">
+              {session.negativeMarking ? '+2 / -0.66 marking' : '+1 / 0 marking'}
+            </div>
+          </div>
+
+          <div className="civix-glass rounded-2xl p-4 sm:p-5">
+            <div className="text-xs font-medium text-[#94A3B8]">Accuracy</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#22D3EE] mt-1">
+              {summary.accuracy}%
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1">
+              {summary.answered}/{questions.length} attempted
+            </div>
+          </div>
+
+          <div className="civix-glass rounded-2xl p-4 sm:p-5">
+            <div className="text-xs font-medium text-[#94A3B8]">Correct</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#34D399] mt-1">
+              {summary.correct}
+            </div>
+            <div className="text-[11px] text-[#34D399]/80 mt-1">Verified keys</div>
+          </div>
+
+          <div className="civix-glass rounded-2xl p-4 sm:p-5">
+            <div className="text-xs font-medium text-[#94A3B8]">Incorrect</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#FB7185] mt-1">
+              {summary.incorrect}
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1">{summary.unanswered} skipped</div>
+          </div>
+
+          <div className="civix-glass rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1">
+            <div className="text-xs font-medium text-[#94A3B8]">Time Taken</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#A78BFA] mt-1">
+              {formatDurationMMSS(elapsedSec)}
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
+              ~{Math.round(elapsedSec / Math.max(1, questions.length))}s / question
+            </div>
+          </div>
+        </div>
+
+        {/* Subject Breakdown */}
+        <div className="civix-glass rounded-2xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-white/[0.08]">
+            <h2 className="font-display text-base font-bold text-[#F4F7FB]">
+              Subject Performance Breakdown
+            </h2>
+          </div>
+
+          {/* Mobile Stacked Rows */}
+          <div className="divide-y divide-white/[0.06] sm:hidden">
+            {subjectBreakdown.map((row) => {
+              const att = row.correct + row.incorrect;
+              const acc = att > 0 ? Math.round((row.correct / att) * 100) : 0;
+              return (
+                <div key={row.label} className="p-4 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#F4F7FB] truncate">{row.label}</div>
+                    <div className="text-xs font-mono-tabular text-[#94A3B8] mt-0.5">
+                      {row.correct}✓ · {row.incorrect}✗ · {row.total} total
+                    </div>
+                  </div>
+                  <div className="font-mono-tabular text-sm font-semibold text-[#22D3EE] shrink-0">
+                    {att > 0 ? `${acc}%` : '—'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden sm:block">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-white/[0.08] bg-white/[0.02] text-left text-xs text-[#94A3B8]">
+                  <th className="py-3 px-5 font-medium">Subject</th>
+                  <th className="py-3 px-4 font-medium text-right">Questions</th>
+                  <th className="py-3 px-4 font-medium text-right">Correct</th>
+                  <th className="py-3 px-4 font-medium text-right">Incorrect</th>
+                  <th className="py-3 px-5 font-medium text-right">Accuracy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {subjectBreakdown.map((row) => {
+                  const att = row.correct + row.incorrect;
+                  const acc = att > 0 ? Math.round((row.correct / att) * 100) : 0;
+                  return (
+                    <tr key={row.label} className="hover:bg-white/[0.03]">
+                      <td className="py-3 px-5 font-medium text-[#F4F7FB]">{row.label}</td>
+                      <td className="py-3 px-4 text-right font-mono-tabular text-[#94A3B8]">
+                        {row.total}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono-tabular text-[#34D399]">
+                        {row.correct}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono-tabular text-[#FB7185]">
+                        {row.incorrect}
+                      </td>
+                      <td className="py-3 px-5 text-right font-mono-tabular font-semibold text-[#22D3EE]">
+                        {att > 0 ? `${acc}%` : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Review Questions */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold text-[#F4F7FB]">
+              Answer Key &amp; Question Review
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { id: 'all', label: `All (${questions.length})` },
+                  { id: 'incorrect', label: `Incorrect (${summary.incorrect})` },
+                  { id: 'unanswered', label: `Skipped (${summary.unanswered})` },
+                  { id: 'correct', label: `Correct (${summary.correct})` },
+                  { id: 'bookmarked', label: 'Bookmarked' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.id)}
+                  className={`min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer ${
+                    reviewFilter === tab.id
+                      ? 'bg-[#22D3EE]/15 text-[#67E8F9] border-[#22D3EE]/50'
+                      : 'bg-white/[0.03] text-[#94A3B8] border-white/[0.08] hover:text-[#F4F7FB]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {filteredReviewQuestions.map((q) => {
+              const idxInQuiz = questions.findIndex((item) => item.id === q.id);
+              const selected = answers[q.id];
+              const isBookmarked = Boolean(bookmarks[q.id]);
+              const isRight =
+                selected && (q.answerStatus === 'dropped' || isCorrectSelection(q, selected));
+
+              return (
+                <article
+                  key={q.id}
+                  className="civix-glass rounded-2xl p-5 sm:p-6 space-y-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="text-xs font-mono-tabular text-[#94A3B8] leading-relaxed">
+                      <span className="text-[#22D3EE] font-semibold">Q{idxInQuiz + 1}</span> ·{' '}
+                      {q.year} (#{q.questionNumber}) · {q.subject} · {q.topic} · {q.difficulty} ·
+                      ~{q.estimatedTimeSec}s
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {selected ? (
+                        isRight ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#34D399]">
+                            <CheckCircle2 className="w-4 h-4" />
+                            Correct
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#FB7185]">
+                            <XCircle className="w-4 h-4" />
+                            Incorrect
+                          </span>
+                        )
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#94A3B8]">
+                          <HelpCircle className="w-4 h-4" />
+                          Skipped
+                        </span>
+                      )}
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => onToggleBookmark(q)}
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
+                          isBookmarked
+                            ? 'bg-amber-500/15 text-amber-200 border-amber-400/40'
+                            : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+                        {isBookmarked ? 'Saved' : 'Bookmark'}
+                      </motion.button>
+                    </div>
+                  </div>
+
+                  <div className="text-sm sm:text-[15px] leading-relaxed text-[#F4F7FB] whitespace-pre-line">
+                    {q.stem}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {OPTION_KEYS.map((key) => {
+                      const isCorrectOpt = q.correctOptions.includes(key);
+                      const isSelectedOpt = selected === key;
+
+                      let style = 'border-white/[0.08] bg-white/[0.02] text-[#CBD5E1]';
+                      if (isCorrectOpt) {
+                        style =
+                          'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 font-medium';
+                      } else if (isSelectedOpt && !isCorrectOpt) {
+                        style = 'border-rose-400/50 bg-rose-500/15 text-rose-200';
+                      }
+
+                      return (
+                        <div key={key} className={`p-3.5 rounded-xl border text-sm flex gap-2.5 ${style}`}>
+                          <span className="font-mono-tabular font-semibold uppercase shrink-0">
+                            ({key})
+                          </span>
+                          <span>{q.options[key]}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {q.answerNote && (
+                    <div className="text-xs text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-3.5 py-2.5">
+                      {q.answerNote}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // --- ACTIVE QUIZ WORKSPACE ---
+  const remainingSec = session.timed ? Math.max(0, session.durationSec - elapsedSec) : elapsedSec;
+  const selectedForCurrent = answers[currentQ.id];
+  const isRevealedCurrent = Boolean(session.instantFeedback && revealedIds[currentQ.id]);
+  const isBookmarkedCurrent = Boolean(bookmarks[currentQ.id]);
+  const isMarkedCurrent = Boolean(markedForReview[currentQ.id]);
+
+  const paletteContent = (
+    <>
+      <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2 max-h-[300px] overflow-y-auto pr-1">
+        {questions.map((q, idx) => {
+          const isCurrent = idx === currentIdx;
+          const isAnswered = Boolean(answers[q.id]);
+          const isReview = Boolean(markedForReview[q.id]);
+          const isBookmarked = Boolean(bookmarks[q.id]);
+          const isRevealed = Boolean(session.instantFeedback && revealedIds[q.id]);
+          const isCorrect =
+            isRevealed &&
+            (q.answerStatus === 'dropped' || isCorrectSelection(q, answers[q.id]));
+
+          let cellStyle = 'bg-white/[0.03] border-white/[0.1] text-[#94A3B8]';
+          if (isRevealed) {
+            cellStyle = isCorrect
+              ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+              : 'bg-rose-500/15 border-rose-400/50 text-rose-300';
+          } else if (isReview) {
+            cellStyle = 'bg-amber-500/15 border-amber-400/50 text-amber-200';
+          } else if (isAnswered) {
+            cellStyle = 'bg-[#22D3EE]/15 border-[#22D3EE]/50 text-[#67E8F9]';
+          }
+
+          return (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => {
+                setCurrentIdx(idx);
+                setPaletteSheetOpen(false);
+              }}
+              className={`relative min-h-[44px] rounded-xl border font-mono-tabular text-xs font-semibold transition-all cursor-pointer ${cellStyle} ${
+                isCurrent ? 'ring-2 ring-[#22D3EE] ring-offset-1 ring-offset-[#0C1018]' : ''
+              }`}
+            >
+              {idx + 1}
+              {isBookmarked && (
+                <span
+                  aria-label="Bookmarked"
+                  className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#FBBF24]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/[0.08] text-xs text-[#94A3B8]">
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-[#22D3EE]/20 border border-[#22D3EE]/60" />
+          <span>Answered ({summary.answered})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-amber-500/20 border border-amber-400/60" />
+          <span>Review ({summary.review})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-3 h-3 rounded bg-white/[0.04] border border-white/[0.15]" />
+          <span>Skipped ({summary.unanswered})</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-[#FBBF24]" />
+          <span>Bookmarked</span>
+        </div>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-nav-safe lg:pb-8">
+      {/* Top Session Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3 min-w-0">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={() => setConfirmExitOpen(true)}
+            aria-label="Exit session"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white/[0.04] border border-white/[0.09] text-[#94A3B8] hover:text-[#F4F7FB] cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </motion.button>
+          <div className="min-w-0">
+            <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
+              Question {currentIdx + 1} / {questions.length}
+            </div>
+            <h1 className="font-display text-base sm:text-xl font-bold text-[#F4F7FB] truncate">
+              {session.title}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 min-h-[44px] px-3 civix-glass rounded-xl">
+            <Clock
+              className={`w-4 h-4 ${
+                session.timed && remainingSec < 120 ? 'text-[#FB7185]' : 'text-[#22D3EE]'
+              }`}
+            />
+            <span className="font-mono-tabular text-sm font-semibold text-[#F4F7FB]">
+              {formatDurationMMSS(remainingSec)}
+            </span>
+          </div>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => setConfirmSubmitOpen(true)}
+            className="min-h-[44px] px-4 text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_20px_-6px_rgba(34,211,238,0.55)] cursor-pointer"
+          >
+            Submit
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Main Two-Zone Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Zone: Question Card */}
+        <div className="lg:col-span-8 civix-glass rounded-2xl p-4 sm:p-7 space-y-5">
+          {/* Metadata + Flag/Bookmark Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
+            <div className="text-xs font-mono-tabular text-[#94A3B8] leading-relaxed">
+              <span className="text-[#F4F7FB] font-semibold">{currentQ.year}</span> · #
+              {currentQ.questionNumber} · {currentQ.subject} · {currentQ.topic} ·{' '}
+              {currentQ.difficulty} · ~{currentQ.estimatedTimeSec}s
+            </div>
+
+            <div className="flex items-center gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() =>
+                  setMarkedForReview((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
+                }
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
+                  isMarkedCurrent
+                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/45'
+                    : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                }`}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                <span>{isMarkedCurrent ? 'Marked' : 'Review'}</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => onToggleBookmark(currentQ)}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
+                  isBookmarkedCurrent
+                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/45'
+                    : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                }`}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${isBookmarkedCurrent ? 'fill-current' : ''}`} />
+                <span>{isBookmarkedCurrent ? 'Saved' : 'Save'}</span>
+              </motion.button>
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentQ.id}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
+              transition={{ duration: 0.16 }}
+              className="space-y-5"
+            >
+              <div className="text-[15px] sm:text-base leading-relaxed text-[#F4F7FB] whitespace-pre-line">
+                {currentQ.stem}
+              </div>
+
+              <div className="space-y-2.5">
+                {OPTION_KEYS.map((key) => {
+                  const isSelected = selectedForCurrent === key;
+                  const isCorrectOpt = currentQ.correctOptions.includes(key);
+
+                  let cardStyle =
+                    'border-white/[0.09] bg-white/[0.025] hover:bg-white/[0.06] hover:border-white/[0.2] text-[#E2E8F0]';
+                  if (isRevealedCurrent) {
+                    if (isCorrectOpt) {
+                      cardStyle =
+                        'border-emerald-400/60 bg-emerald-500/15 text-emerald-100 font-medium shadow-[0_0_18px_-6px_rgba(52,211,153,0.4)]';
+                    } else if (isSelected && !isCorrectOpt) {
+                      cardStyle = 'border-rose-400/60 bg-rose-500/15 text-rose-100';
+                    } else {
+                      cardStyle = 'border-white/[0.06] bg-white/[0.015] text-[#64748B]';
+                    }
+                  } else if (isSelected) {
+                    cardStyle =
+                      'border-[#22D3EE]/70 bg-[#22D3EE]/12 text-[#F4F7FB] font-medium shadow-[0_0_20px_-6px_rgba(34,211,238,0.45)]';
+                  }
+
+                  return (
+                    <motion.button
+                      key={key}
+                      type="button"
+                      whileTap={isRevealedCurrent ? undefined : { scale: 0.985 }}
+                      onClick={() => handleSelectOption(key)}
+                      disabled={isRevealedCurrent}
+                      className={`w-full min-h-[48px] text-left p-3.5 sm:p-4 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                    >
+                      <span className="font-mono-tabular text-sm font-semibold uppercase shrink-0 mt-0.5 text-[#22D3EE]">
+                        ({key})
+                      </span>
+                      <span className="text-sm sm:text-[15px] leading-snug flex-1">
+                        {currentQ.options[key]}
+                      </span>
+                      {isRevealedCurrent && isCorrectOpt && (
+                        <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
+                      )}
+                      {isRevealedCurrent && isSelected && !isCorrectOpt && (
+                        <XCircle className="w-4 h-4 text-[#FB7185] shrink-0 mt-0.5" />
+                      )}
+                    </motion.button>
+                  );
+                })}
+              </div>
+
+              {isRevealedCurrent && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="p-4 rounded-xl bg-white/[0.04] border border-white/[0.1] text-sm space-y-1"
+                >
+                  <div className="font-medium text-[#F4F7FB]">
+                    Official Key:{' '}
+                    <span className="font-mono-tabular uppercase text-[#34D399]">
+                      {currentQ.correctOptions.length > 0
+                        ? currentQ.correctOptions.map((c) => `(${c})`).join(', ')
+                        : 'Dropped / None'}
+                    </span>
+                  </div>
+                  {currentQ.answerNote && (
+                    <p className="text-xs text-amber-200">{currentQ.answerNote}</p>
+                  )}
+                </motion.div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+
+          {/* Desktop Footer Navigation */}
+          <div className="hidden lg:flex pt-4 border-t border-white/[0.08] items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                disabled={currentIdx === 0}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-sm font-medium bg-white/[0.04] border border-white/[0.1] rounded-xl text-[#F4F7FB] hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Previous
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={handleClearResponse}
+                disabled={!selectedForCurrent || isRevealedCurrent}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 text-sm font-medium bg-white/[0.03] border border-white/[0.09] rounded-xl text-[#94A3B8] hover:text-[#F4F7FB] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Eraser className="w-4 h-4" />
+                Clear
+              </motion.button>
+            </div>
+
+            {currentIdx < questions.length - 1 ? (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_20px_-6px_rgba(34,211,238,0.5)] cursor-pointer"
+              >
+                Next Question
+                <ArrowRight className="w-4 h-4" />
+              </motion.button>
+            ) : (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={() => setConfirmSubmitOpen(true)}
+                className="min-h-[44px] px-5 text-sm font-semibold bg-emerald-400 text-[#05070B] rounded-xl hover:bg-emerald-300 cursor-pointer"
+              >
+                Finish &amp; Score
+              </motion.button>
+            )}
+          </div>
+        </div>
+
+        {/* Desktop Right Palette */}
+        <aside className="hidden lg:block lg:col-span-4 civix-glass rounded-2xl p-5 space-y-5 sticky top-24">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#F4F7FB]">
+              Question Palette
+            </h2>
+            <span className="font-mono-tabular text-xs text-[#22D3EE]">
+              {summary.answered}/{questions.length} answered
+            </span>
+          </div>
+          {paletteContent}
+        </aside>
+      </div>
+
+      {/* Mobile Sticky Thumb Navigation Bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-[#080B12]/92 backdrop-blur-2xl border-t border-white/[0.1] pb-safe">
+        <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+            disabled={currentIdx === 0}
+            aria-label="Previous question"
+            className="min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center gap-1 text-xs font-medium bg-white/[0.05] border border-white/[0.1] rounded-xl text-[#F4F7FB] disabled:opacity-35 cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Prev</span>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={handleClearResponse}
+            disabled={!selectedForCurrent || isRevealedCurrent}
+            aria-label="Clear selection"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white/[0.04] border border-white/[0.09] text-[#94A3B8] disabled:opacity-30 cursor-pointer"
+          >
+            <Eraser className="w-4 h-4" />
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={() => setPaletteSheetOpen(true)}
+            className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-mono-tabular font-medium bg-white/[0.05] border border-white/[0.12] rounded-xl text-[#F4F7FB] cursor-pointer"
+          >
+            <Grid2x2 className="w-4 h-4 text-[#22D3EE]" />
+            <span>
+              {currentIdx + 1}/{questions.length}
+            </span>
+          </motion.button>
+
+          {currentIdx < questions.length - 1 ? (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center gap-1.5 px-4 text-xs font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_16px_-4px_rgba(34,211,238,0.5)] cursor-pointer"
+            >
+              <span>Next</span>
+              <ArrowRight className="w-4 h-4" />
+            </motion.button>
+          ) : (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setConfirmSubmitOpen(true)}
+              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center px-4 text-xs font-semibold bg-emerald-400 text-[#05070B] rounded-xl cursor-pointer"
+            >
+              Finish
+            </motion.button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Palette Bottom Sheet */}
+      <AnimatePresence>
+        {paletteSheetOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPaletteSheetOpen(false)}
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end lg:hidden"
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full bg-[#0C1018] border-t border-white/[0.12] rounded-t-3xl p-5 pb-safe space-y-4"
+            >
+              <div className="w-10 h-1 bg-white/20 rounded-full mx-auto" />
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-[#F4F7FB]">
+                  Question Navigator
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setPaletteSheetOpen(false)}
+                  aria-label="Close navigator"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#F4F7FB] cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              {paletteContent}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Submit Confirmation Modal */}
+      <AnimatePresence>
+        {confirmSubmitOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="civix-glass-elevated rounded-2xl max-w-md w-full p-6 space-y-4"
+            >
+              <h3 className="font-display text-lg font-bold text-[#F4F7FB]">
+                Submit this quiz session?
+              </h3>
+              <p className="text-sm text-[#94A3B8] leading-relaxed">
+                You have answered{' '}
+                <span className="font-mono-tabular font-semibold text-[#22D3EE]">
+                  {summary.answered} of {questions.length}
+                </span>{' '}
+                questions ({summary.unanswered} unanswered, {summary.review} marked for review).
+              </p>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmSubmitOpen(false)}
+                  className="min-h-[44px] px-4 text-sm font-medium border border-white/[0.12] rounded-xl text-[#F4F7FB] hover:bg-white/[0.06] cursor-pointer"
+                >
+                  Keep Solving
+                </button>
+                <button
+                  type="button"
+                  onClick={() => finalizeSubmission(elapsedSec)}
+                  className="min-h-[44px] px-4 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl hover:bg-[#67E8F9] cursor-pointer"
+                >
+                  Confirm &amp; Score
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Exit Confirmation Modal */}
+      <AnimatePresence>
+        {confirmExitOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="civix-glass rounded-2xl max-w-md w-full p-6 space-y-4"
+            >
+              <h3 className="font-display text-lg font-bold text-[#F4F7FB]">
+                Leave active session?
+              </h3>
+              <p className="text-sm text-[#94A3B8] leading-relaxed">
+                Progress from this unfinished attempt will not be recorded to your Civix dashboard until submitted.
+              </p>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmExitOpen(false)}
+                  className="min-h-[44px] px-4 text-sm font-medium border border-white/[0.12] rounded-xl text-[#F4F7FB] hover:bg-white/[0.06] cursor-pointer"
+                >
+                  Resume Quiz
+                </button>
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="min-h-[44px] px-4 text-sm font-semibold bg-rose-500 text-white rounded-xl hover:bg-rose-400 cursor-pointer"
+                >
+                  Discard &amp; Exit
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

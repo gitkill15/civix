@@ -1,0 +1,343 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidQuestionId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 40 && id.matches('^q_[0-9]{4}_[0-9]{1,3}$');
+    }
+
+    function isValidYearId(id) {
+      return id is string && id.size() == 4 && id.matches('^(199[5-9]|20[0-2][0-9])$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasParentUser(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSubjectStats(stats) {
+      return stats is map
+        && stats.size() <= 8
+        && stats.keys().hasOnly([
+          'polity',
+          'economy',
+          'history',
+          'geography',
+          'environment',
+          'science',
+          'current',
+          'aptitude'
+        ]);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'totalAttempted',
+          'totalCorrect',
+          'totalTimeSpentSec',
+          'currentStreak',
+          'longestStreak',
+          'lastActiveDate',
+          'dailyGoal',
+          'subjectStats',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'totalAttempted',
+          'totalCorrect',
+          'totalTimeSpentSec',
+          'currentStreak',
+          'longestStreak',
+          'lastActiveDate',
+          'dailyGoal',
+          'subjectStats',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.totalAttempted is int
+        && data.totalAttempted >= 0
+        && data.totalAttempted <= 1000000
+        && data.totalCorrect is int
+        && data.totalCorrect >= 0
+        && data.totalCorrect <= data.totalAttempted
+        && data.totalTimeSpentSec is int
+        && data.totalTimeSpentSec >= 0
+        && data.totalTimeSpentSec <= 100000000
+        && data.currentStreak is int
+        && data.currentStreak >= 0
+        && data.currentStreak <= 5000
+        && data.longestStreak is int
+        && data.longestStreak >= data.currentStreak
+        && data.longestStreak <= 5000
+        && data.lastActiveDate is string
+        && data.lastActiveDate.size() <= 10
+        && data.lastActiveDate.matches('^(\\d{4}-\\d{2}-\\d{2})?$')
+        && data.dailyGoal is int
+        && data.dailyGoal >= 1
+        && data.dailyGoal <= 100
+        && isValidSubjectStats(data.subjectStats)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId, questionId) {
+      return data.keys().hasAll([
+          'questionId',
+          'userId',
+          'year',
+          'subject',
+          'topic',
+          'difficulty',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'questionId',
+          'userId',
+          'year',
+          'subject',
+          'topic',
+          'difficulty',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidQuestionId(data.questionId)
+        && data.questionId == questionId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.year is int
+        && data.year >= 1995
+        && data.year <= 2025
+        && data.subject is string
+        && data.subject.size() >= 2
+        && data.subject.size() <= 60
+        && data.topic is string
+        && data.topic.size() >= 2
+        && data.topic.size() <= 80
+        && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && data.note is string
+        && data.note.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId, attemptId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'mode',
+          'title',
+          'dateKey',
+          'score',
+          'maxScore',
+          'correctCount',
+          'incorrectCount',
+          'unansweredCount',
+          'totalQuestions',
+          'timeSpentSec',
+          'negativeMarking',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'mode',
+          'title',
+          'dateKey',
+          'score',
+          'maxScore',
+          'correctCount',
+          'incorrectCount',
+          'unansweredCount',
+          'totalQuestions',
+          'timeSpentSec',
+          'negativeMarking',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == attemptId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.mode in ['daily', 'custom_daily', 'mock', 'bank']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (data.score is int || data.score is float)
+        && data.score >= -150
+        && data.score <= 300
+        && (data.maxScore is int || data.maxScore is float)
+        && data.maxScore >= 0
+        && data.maxScore <= 300
+        && data.correctCount is int
+        && data.correctCount >= 0
+        && data.correctCount <= 150
+        && data.incorrectCount is int
+        && data.incorrectCount >= 0
+        && data.incorrectCount <= 150
+        && data.unansweredCount is int
+        && data.unansweredCount >= 0
+        && data.unansweredCount <= 150
+        && data.totalQuestions is int
+        && data.totalQuestions >= 1
+        && data.totalQuestions <= 150
+        && (data.correctCount + data.incorrectCount + data.unansweredCount) == data.totalQuestions
+        && data.timeSpentSec is int
+        && data.timeSpentSec >= 0
+        && data.timeSpentSec <= 36000
+        && data.negativeMarking is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidYearProgress(data, userId, yearId) {
+      return data.keys().hasAll(['year', 'userId', 'outcomes', 'updatedAt'])
+        && data.keys().hasOnly(['year', 'userId', 'outcomes', 'updatedAt'])
+        && data.year is int
+        && data.year >= 1995
+        && data.year <= 2025
+        && string(data.year) == yearId
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.outcomes is map
+        && data.outcomes.size() <= 155
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['dailyGoal', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalAttempted',
+            'totalCorrect',
+            'totalTimeSpentSec',
+            'currentStreak',
+            'longestStreak',
+            'lastActiveDate',
+            'subjectStats',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isOwner(userId);
+
+      match /bookmarks/{questionId} {
+        allow get: if isOwner(userId) && isValidQuestionId(questionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidQuestionId(questionId)
+          && isValidBookmark(incoming(), userId, questionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidQuestionId(questionId)
+          && isValidBookmark(incoming(), userId, questionId)
+          && incoming().userId == existing().userId
+          && incoming().questionId == existing().questionId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          && hasParentUser(userId);
+        allow delete: if isVerified() && isOwner(userId) && isValidQuestionId(questionId);
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(attemptId)
+          && isValidQuizAttempt(incoming(), userId, attemptId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if isVerified() && isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /yearProgress/{yearId} {
+        allow get: if isOwner(userId) && isValidYearId(yearId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidYearId(yearId)
+          && isValidYearProgress(incoming(), userId, yearId)
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidYearId(yearId)
+          && isValidYearProgress(incoming(), userId, yearId)
+          && incoming().userId == existing().userId
+          && incoming().year == existing().year
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['outcomes', 'updatedAt'])
+          && hasParentUser(userId);
+        allow delete: if isVerified() && isOwner(userId) && isValidYearId(yearId);
+      }
+    }
+  }
+}

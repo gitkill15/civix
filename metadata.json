@@ -1,0 +1,6 @@
+{
+  "name": "Civix — UPSC Prelims Daily Quiz & PYQ Bank",
+  "description": "Civix is a futuristic UPSC Prelims PYQ practice studio featuring daily refreshing quizzes, timed mock exam simulations, a multi-filter 1995–2025 question bank, bookmarks, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
