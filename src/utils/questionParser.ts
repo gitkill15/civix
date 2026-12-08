@@ -604,7 +604,9 @@ export function parseRawDataset(rawList: RawQuestionItem[]): ParsedQuestion[] {
 
 export async function loadQuestionBank(): Promise<ParsedQuestion[]> {
   if (!cachedQuestionsPromise) {
-    cachedQuestionsPromise = fetch('/assets/aistudio/questions_8f7ae4a1.json')
+    const base = import.meta.env.BASE_URL || '/';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    cachedQuestionsPromise = fetch(`${normalizedBase}assets/aistudio/questions_8f7ae4a1.json`)
       .then((res) => {
         if (!res.ok) {
           throw new Error(`Failed to load PYQ dataset (${res.status})`);
