@@ -18,7 +18,7 @@ export function SplashScreen({ logoUrl }: SplashScreenProps) {
         className="absolute w-72 h-72 rounded-full blur-[95px] opacity-40"
         style={{
           background:
-            'radial-gradient(circle, rgba(223,185,104,0.45) 0%, rgba(110,200,245,0.2) 55%, transparent 75%)',
+            'radial-gradient(circle, rgba(185,28,28,0.42) 0%, rgba(110,200,245,0.18) 55%, transparent 75%)',
         }}
       />
 
@@ -28,7 +28,7 @@ export function SplashScreen({ logoUrl }: SplashScreenProps) {
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         className="relative flex flex-col items-center gap-5"
       >
-        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border border-[#DFB968]/35 shadow-[0_0_48px_-8px_rgba(223,185,104,0.4)]">
+        <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border border-[#B91C1C]/40 shadow-[0_0_48px_-8px_rgba(185,28,28,0.4)]">
           <img
             src={logoUrl}
             alt="Civix"
@@ -46,7 +46,7 @@ export function SplashScreen({ logoUrl }: SplashScreenProps) {
           <div className="font-display text-2xl font-bold tracking-tight text-[#F5F2EB]">
             Civix
           </div>
-          <div className="text-[11px] font-mono-tabular uppercase tracking-[0.24em] text-[#DFB968]">
+          <div className="text-[11px] font-mono-tabular uppercase tracking-[0.24em] text-[#DC4C4C]">
             UPSC Prelims Studio
           </div>
         </motion.div>

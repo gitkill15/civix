@@ -18,12 +18,12 @@ export function AmbientBackdrop() {
         }}
       />
 
-      {/* Burnished 18k Champagne Gold Ambient Aura */}
+      {/* Calm Deep Red Ambient Aura */}
       <div
         className="civix-aurora absolute -top-28 -left-24 w-[420px] h-[420px] rounded-full blur-[120px]"
         style={{
           background:
-            'radial-gradient(circle, rgba(223, 185, 104, 0.15) 0%, rgba(223, 185, 104, 0) 70%)',
+            'radial-gradient(circle, rgba(185, 28, 28, 0.14) 0%, rgba(185, 28, 28, 0) 70%)',
         }}
       />
 

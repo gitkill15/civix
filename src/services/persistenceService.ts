@@ -545,3 +545,216 @@ export async function cloudResetProgress(uid: string, currentState: AppProgressS
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}/reset`);
   }
 }
+
+export async function mergeLocalProgressIntoCloud(
+  uid: string,
+  localState: AppProgressState,
+  cloudState: AppProgressState,
+  allQuestionsByYear: Map<number, ParsedQuestion[]>
+): Promise<AppProgressState> {
+  // Only merge data that was created locally (local_guest or offline) and is not yet in cloud
+  const cloudAttemptIds = new Set(cloudState.attempts.map((a) => a.id));
+  const unsyncedAttempts = localState.attempts.filter(
+    (a) =>
+      !cloudAttemptIds.has(a.id) &&
+      (a.userId === 'local_guest' || a.userId === uid) &&
+      /^[a-zA-Z0-9_-]{1,128}$/.test(a.id) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(a.dateKey) &&
+      a.totalQuestions >= 1 &&
+      a.totalQuestions <= 150
+  );
+
+  const unsyncedBookmarks = Object.values(localState.bookmarks).filter(
+    (bm) =>
+      !cloudState.bookmarks[bm.questionId] &&
+      /^q_[0-9]{4}_[0-9]{1,3}$/.test(bm.questionId) &&
+      bm.year >= 1995 &&
+      bm.year <= 2025
+  );
+
+  const unsyncedOutcomeEntries = Object.entries(localState.outcomes).filter(
+    ([qId]) => !cloudState.outcomes[qId] && /^q_[0-9]{4}_[0-9]{1,3}$/.test(qId)
+  );
+
+  if (
+    unsyncedAttempts.length === 0 &&
+    unsyncedBookmarks.length === 0 &&
+    unsyncedOutcomeEntries.length === 0
+  ) {
+    return cloudState;
+  }
+
+  const mergedBookmarks: Record<string, BookmarkItem> = { ...cloudState.bookmarks };
+  const mergedOutcomes: OutcomesByQuestionId = { ...cloudState.outcomes };
+  const touchedYears = new Set<number>();
+
+  for (const [qId, status] of unsyncedOutcomeEntries) {
+    mergedOutcomes[qId] = status;
+    const yr = Number(qId.slice(2, 6));
+    if (yr >= 1995 && yr <= 2025) touchedYears.add(yr);
+  }
+
+  const batch = writeBatch(db);
+  let hasBatchWrites = false;
+
+  for (const bm of unsyncedBookmarks.slice(0, 100)) {
+    const cleanSubject = (bm.subject || 'General Studies').trim().slice(0, 60);
+    const cleanTopic = (bm.topic || 'General').trim().slice(0, 80);
+    const item: BookmarkItem = {
+      ...bm,
+      userId: uid,
+      subject: cleanSubject.length >= 2 ? cleanSubject : 'General',
+      topic: cleanTopic.length >= 2 ? cleanTopic : 'General',
+      note: (bm.note || '').trim().slice(0, 500),
+    };
+    mergedBookmarks[bm.questionId] = item;
+    batch.set(doc(db, 'users', uid, 'bookmarks', bm.questionId), {
+      questionId: item.questionId,
+      userId: uid,
+      year: item.year,
+      subject: item.subject,
+      topic: item.topic,
+      difficulty: item.difficulty,
+      note: item.note,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    hasBatchWrites = true;
+  }
+
+  let extraAttempted = 0;
+  let extraCorrect = 0;
+  let extraTime = 0;
+  const mergedAttempts = [...cloudState.attempts];
+
+  for (const att of unsyncedAttempts.slice(0, 50)) {
+    const c = Math.max(0, Math.min(150, Math.floor(att.correctCount)));
+    const inc = Math.max(0, Math.min(150, Math.floor(att.incorrectCount)));
+    const unans = Math.max(0, Math.min(150, Math.floor(att.unansweredCount)));
+    const totalQ = c + inc + unans;
+    if (totalQ < 1 || totalQ > 150) continue;
+    const dur = Math.max(0, Math.min(36000, Math.floor(att.timeSpentSec)));
+
+    const uploaded: QuizAttemptRecord = {
+      ...att,
+      userId: uid,
+      correctCount: c,
+      incorrectCount: inc,
+      unansweredCount: unans,
+      totalQuestions: totalQ,
+      timeSpentSec: dur,
+    };
+    mergedAttempts.push(uploaded);
+    extraAttempted += c + inc;
+    extraCorrect += c;
+    extraTime += dur;
+
+    batch.set(doc(db, 'users', uid, 'quizAttempts', att.id), {
+      id: att.id,
+      userId: uid,
+      mode: att.mode,
+      title: (att.title || 'Practice Quiz').slice(0, 120),
+      dateKey: att.dateKey,
+      score: Number(att.score.toFixed(2)),
+      maxScore: Number(att.maxScore.toFixed(2)),
+      correctCount: c,
+      incorrectCount: inc,
+      unansweredCount: unans,
+      totalQuestions: totalQ,
+      timeSpentSec: dur,
+      negativeMarking: Boolean(att.negativeMarking),
+      createdAt: serverTimestamp(),
+    });
+    hasBatchWrites = true;
+  }
+
+  mergedAttempts.sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+  const mergedSubjectStats = normalizeSubjectStats(cloudState.profile.subjectStats);
+  if (cloudState.profile.totalAttempted === 0 && localState.profile.totalAttempted > 0) {
+    for (const slug of SUBJECT_SLUGS) {
+      mergedSubjectStats[slug] = { ...localState.profile.subjectStats[slug] };
+    }
+  }
+
+  const nextTotalAttempted = Math.max(
+    cloudState.profile.totalAttempted + extraAttempted,
+    localState.profile.totalAttempted
+  );
+  const nextTotalCorrect = Math.min(
+    nextTotalAttempted,
+    Math.max(cloudState.profile.totalCorrect + extraCorrect, localState.profile.totalCorrect)
+  );
+  const nextTimeSpent = Math.max(
+    cloudState.profile.totalTimeSpentSec + extraTime,
+    localState.profile.totalTimeSpentSec
+  );
+  const nextCurrentStreak = Math.max(
+    cloudState.profile.currentStreak,
+    localState.profile.currentStreak
+  );
+  const nextLongestStreak = Math.max(
+    cloudState.profile.longestStreak,
+    localState.profile.longestStreak,
+    nextCurrentStreak
+  );
+  const nextLastActive =
+    cloudState.profile.lastActiveDate >= localState.profile.lastActiveDate
+      ? cloudState.profile.lastActiveDate
+      : localState.profile.lastActiveDate;
+
+  const nextProfile: UserProfileDoc = {
+    ...cloudState.profile,
+    totalAttempted: nextTotalAttempted,
+    totalCorrect: nextTotalCorrect,
+    totalTimeSpentSec: nextTimeSpent,
+    currentStreak: nextCurrentStreak,
+    longestStreak: nextLongestStreak,
+    lastActiveDate: nextLastActive,
+    subjectStats: mergedSubjectStats,
+  };
+
+  if (extraAttempted > 0 || unsyncedOutcomeEntries.length > 0) {
+    batch.update(doc(db, 'users', uid), {
+      totalAttempted: nextProfile.totalAttempted,
+      totalCorrect: nextProfile.totalCorrect,
+      totalTimeSpentSec: nextProfile.totalTimeSpentSec,
+      currentStreak: nextProfile.currentStreak,
+      longestStreak: nextProfile.longestStreak,
+      lastActiveDate: nextProfile.lastActiveDate,
+      subjectStats: nextProfile.subjectStats,
+      updatedAt: serverTimestamp(),
+    });
+    hasBatchWrites = true;
+
+    for (const yr of touchedYears) {
+      const yearQuestions = allQuestionsByYear.get(yr) || [];
+      const yearOutcomes: Record<string, QuestionOutcome> = {};
+      for (const q of yearQuestions) {
+        const status = mergedOutcomes[q.id];
+        if (status) yearOutcomes[q.id] = status;
+      }
+      batch.set(doc(db, 'users', uid, 'yearProgress', String(yr)), {
+        year: yr,
+        userId: uid,
+        outcomes: yearOutcomes,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  if (hasBatchWrites) {
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${uid}/mergeLocal`);
+    }
+  }
+
+  return {
+    profile: nextProfile,
+    bookmarks: mergedBookmarks,
+    attempts: mergedAttempts.slice(0, 100),
+    outcomes: mergedOutcomes,
+  };
+}

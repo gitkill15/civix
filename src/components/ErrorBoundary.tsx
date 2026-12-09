@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl hover:brightness-105 transition-all cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] transition-all cursor-pointer"
             >
               Reload Civix
             </button>

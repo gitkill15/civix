@@ -45,14 +45,14 @@ export function BottomNav({ activeView, onSelectView }: BottomNavProps) {
               transition={{ type: 'spring', stiffness: 520, damping: 32 }}
               onClick={() => onSelectView(tab.id)}
               className={`relative flex items-center justify-center gap-1.5 min-h-[48px] px-2 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                isActive ? 'text-[#DFB968]' : 'text-[#A49F96] hover:text-[#F5F2EB]'
+                isActive ? 'text-[#DC4C4C]' : 'text-[#A49F96] hover:text-[#F5F2EB]'
               }`}
             >
               {isActive && (
                 <motion.span
                   layoutId="civixMobileDockIndicator"
                   transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#DFB968]/18 to-[#DFB968]/8 border border-[#DFB968]/35 shadow-[0_0_22px_-6px_rgba(223,185,104,0.45)] -z-10"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#B91C1C]/22 to-[#B91C1C]/10 border border-[#B91C1C]/42 shadow-[0_0_22px_-6px_rgba(185,28,28,0.45)] -z-10"
                 />
               )}
               <Icon className="w-[17px] h-[17px] shrink-0" />

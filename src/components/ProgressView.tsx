@@ -297,7 +297,7 @@ export function ProgressView({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={onPracticeIncorrect}
-            className="min-h-[44px] px-4 text-xs font-semibold bg-rose-500/12 border border-rose-400/35 text-rose-200 rounded-xl hover:bg-rose-500/20 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 text-xs font-semibold bg-[#B91C1C]/15 border border-[#B91C1C]/40 text-[#E57373] rounded-xl hover:bg-[#B91C1C]/25 transition-colors cursor-pointer"
           >
             Revise {incorrectCount} Incorrect
           </motion.button>
@@ -318,7 +318,7 @@ export function ProgressView({
               {animatedQuizzes}
             </div>
           </div>
-          <AnimatedProgressRing percent={quizGoalRingPct} color="#DFB968" />
+          <AnimatedProgressRing percent={quizGoalRingPct} color="#C53030" />
         </motion.div>
 
         <motion.div
@@ -364,7 +364,7 @@ export function ProgressView({
               {formattedTimeSpent}
             </div>
           </div>
-          <AnimatedProgressRing percent={timeRingPct} color="#DFB968" />
+          <AnimatedProgressRing percent={timeRingPct} color="#C53030" />
         </motion.div>
       </section>
 
@@ -377,7 +377,7 @@ export function ProgressView({
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <CalendarIcon className="w-5 h-5 text-[#DFB968]" />
+            <CalendarIcon className="w-5 h-5 text-[#DC4C4C]" />
             <div>
               <h2 className="font-display text-lg font-bold text-[#F5F2EB]">
                 {MONTH_NAMES[calMonth]} {calYear}
@@ -450,9 +450,9 @@ export function ProgressView({
                 aria-label={`${formatReadableDateKey(cell.dateKey)} (${dayAttempts.length} sessions)`}
                 className={`relative min-h-[46px] sm:min-h-[52px] rounded-xl flex flex-col items-center justify-center font-mono-tabular text-xs sm:text-sm transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#DFB968] text-black font-bold shadow-[0_0_20px_-4px_rgba(223,185,104,0.65)]'
+                    ? 'bg-[#B91C1C] text-white font-bold shadow-[0_0_20px_-4px_rgba(185,28,28,0.6)]'
                     : hasActivity
-                      ? 'bg-[#DFB968]/14 border border-[#DFB968]/38 text-[#F5F2EB] font-semibold hover:bg-[#DFB968]/22'
+                      ? 'bg-[#B91C1C]/18 border border-[#B91C1C]/42 text-[#F5F2EB] font-semibold hover:bg-[#B91C1C]/28'
                       : isToday
                         ? 'bg-[#6EC8F5]/10 border border-[#6EC8F5]/45 text-[#F5F2EB] font-medium'
                         : 'bg-[#F5F2EB]/[0.025] border border-[#F5F2EB]/[0.06] text-[#A49F96] hover:bg-[#F5F2EB]/[0.06] hover:text-[#F5F2EB]'
@@ -462,7 +462,7 @@ export function ProgressView({
                 {hasActivity && (
                   <span
                     className={`mt-1 w-1.5 h-1.5 rounded-full ${
-                      isSelected ? 'bg-black' : 'bg-[#DFB968]'
+                      isSelected ? 'bg-white' : 'bg-[#DC4C4C]'
                     }`}
                   />
                 )}
@@ -503,7 +503,7 @@ export function ProgressView({
           className="w-full min-h-[64px] px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#F5F2EB]/[0.03] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#DFB968]/12 border border-[#DFB968]/30 flex items-center justify-center text-[#DFB968] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#B91C1C]/15 border border-[#B91C1C]/35 flex items-center justify-center text-[#DC4C4C] shrink-0">
               <Bookmark className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -534,7 +534,7 @@ export function ProgressView({
             <button
               type="button"
               onClick={() => setResetOpen(true)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#A49F96] hover:text-rose-300 transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#A49F96] hover:text-[#DC4C4C] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -566,7 +566,7 @@ export function ProgressView({
                       initial={{ width: 0 }}
                       animate={{ width: `${stat.attempted > 0 ? acc : 0}%` }}
                       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                      className="h-full bg-gradient-to-r from-[#DFB968] to-[#6EC8F5] rounded-full"
+                      className="h-full bg-gradient-to-r from-[#C53030] to-[#6EC8F5] rounded-full"
                     />
                   </div>
                 </div>
@@ -575,7 +575,7 @@ export function ProgressView({
                   type="button"
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onPracticeSubject(slug)}
-                  className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.11] text-[#F5F2EB] rounded-xl hover:border-[#DFB968]/45 shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.11] text-[#F5F2EB] rounded-xl hover:border-[#B91C1C]/50 shrink-0 cursor-pointer"
                 >
                   Drill
                 </motion.button>
@@ -608,7 +608,7 @@ export function ProgressView({
                 <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#DFB968]">
+                    <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#DC4C4C]">
                       Activity Log
                     </div>
                     <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
@@ -647,7 +647,7 @@ export function ProgressView({
                         setSelectedDateKey(null);
                         onStartOfficialDaily();
                       }}
-                      className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer"
+                      className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>Start Today&apos;s Daily Quiz</span>
@@ -681,7 +681,7 @@ export function ProgressView({
                             </div>
                           </div>
                           <div className="text-right shrink-0 font-mono-tabular">
-                            <div className="text-sm font-bold text-[#DFB968]">
+                            <div className="text-sm font-bold text-[#DC4C4C]">
                               {acc}%
                             </div>
                             <div className="text-xs text-[#A49F96]">
@@ -747,7 +747,7 @@ export function ProgressView({
                     setResetOpen(false);
                     onResetProgress();
                   }}
-                  className="min-h-[44px] px-4 text-sm font-semibold bg-rose-500 text-white rounded-xl hover:bg-rose-400 cursor-pointer"
+                  className="min-h-[44px] px-4 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer"
                 >
                   Reset Stats
                 </button>

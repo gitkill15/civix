@@ -91,7 +91,7 @@ export function BookmarksView({
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2EB]">
               Bookmarked Questions
             </h1>
-            <p className="text-xs font-mono-tabular text-[#DFB968]">
+            <p className="text-xs font-mono-tabular text-[#DC4C4C]">
               {bookmarkedList.length} saved for revision
             </p>
           </div>
@@ -102,7 +102,7 @@ export function BookmarksView({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={() => onQuizBookmarks(filtered.map((item) => item.question))}
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(223,185,104,0.5)] cursor-pointer"
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] shadow-[0_0_24px_-6px_rgba(185,28,28,0.48)] cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Quiz Bookmarked ({filtered.length})</span>
@@ -112,8 +112,8 @@ export function BookmarksView({
 
       {bookmarkedList.length === 0 ? (
         <div className="civix-glass rounded-2xl p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#DFB968]/15 border border-[#DFB968]/35 flex items-center justify-center mx-auto">
-            <Bookmark className="w-6 h-6 text-[#DFB968]" />
+          <div className="w-12 h-12 rounded-2xl bg-[#B91C1C]/15 border border-[#B91C1C]/40 flex items-center justify-center mx-auto">
+            <Bookmark className="w-6 h-6 text-[#DC4C4C]" />
           </div>
           <div className="space-y-1">
             <h2 className="font-display text-lg font-bold text-[#F5F2EB]">
@@ -127,7 +127,7 @@ export function BookmarksView({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={onBrowseBank}
-            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer"
           >
             Explore PYQ Bank
           </motion.button>
@@ -142,14 +142,14 @@ export function BookmarksView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search saved questions or personal notes…"
-                className="w-full pl-10 pr-3 py-2 rounded-xl civix-input placeholder:text-[#6D6961]"
+                className="w-full pl-10 pr-3 py-2 rounded-xl civix-input civix-input-crimson placeholder:text-[#6D6961]"
               />
             </div>
 
             <select
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl civix-input"
+              className="px-3 py-2 rounded-xl civix-input civix-input-crimson"
             >
               <option value="all">All Subjects</option>
               {SUBJECT_SLUGS.map((slug) => (
@@ -173,7 +173,7 @@ export function BookmarksView({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="text-xs font-mono-tabular text-[#A49F96] leading-relaxed">
-                      <span className="font-semibold text-[#DFB968]">{question.year}</span> · #
+                      <span className="font-semibold text-[#DC4C4C]">{question.year}</span> · #
                       {question.questionNumber} · {question.subject} · {question.topic} ·{' '}
                       {question.difficulty} · ~{question.estimatedTimeSec}s
                     </div>
@@ -198,7 +198,7 @@ export function BookmarksView({
                         type="button"
                         whileTap={{ scale: 0.94 }}
                         onClick={() => onToggleBookmark(question)}
-                        className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-rose-500/12 border border-rose-400/35 rounded-xl text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-[#B91C1C]/15 border border-[#B91C1C]/40 rounded-xl text-[#E57373] hover:bg-[#B91C1C]/25 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Remove
@@ -206,23 +206,23 @@ export function BookmarksView({
                     </div>
                   </div>
 
-                  <div className="text-sm sm:text-[15px] leading-relaxed text-[#F5F2EB] whitespace-pre-line">
+                  <div className="text-[17px] sm:text-[18.5px] leading-[1.68] font-medium text-[#F5F2EB] whitespace-pre-line">
                     {question.stem}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {OPTION_KEYS.map((key) => {
                       const isSelected = selected === key;
                       const isCorrectOpt = question.correctOptions.includes(key);
 
                       let optStyle =
-                        'border-[#F5F2EB]/[0.09] bg-[#F5F2EB]/[0.025] hover:bg-[#F5F2EB]/[0.06] text-[#D4D0C8]';
+                        'border-[#F5F2EB]/[0.1] bg-[#F5F2EB]/[0.025] hover:bg-[#F5F2EB]/[0.06] hover:border-[#B91C1C]/45 text-[#E6E2D8]';
                       if (isRevealed) {
                         if (isCorrectOpt) {
                           optStyle =
                             'border-emerald-400/55 bg-emerald-500/15 text-emerald-100 font-medium';
                         } else if (isSelected && !isCorrectOpt) {
-                          optStyle = 'border-rose-400/55 bg-rose-500/15 text-rose-100';
+                          optStyle = 'border-[#B91C1C]/65 bg-[#B91C1C]/18 text-[#F5D0D0]';
                         }
                       }
 
@@ -235,17 +235,17 @@ export function BookmarksView({
                             setInlineAnswers((prev) => ({ ...prev, [question.id]: key }));
                             setRevealedIds((prev) => ({ ...prev, [question.id]: true }));
                           }}
-                          className={`min-h-[48px] text-left p-3.5 rounded-xl border text-sm flex items-start gap-2.5 transition-colors cursor-pointer ${optStyle}`}
+                          className={`min-h-[52px] text-left p-4 rounded-xl border text-[15.5px] sm:text-[16.5px] leading-[1.5] flex items-start gap-3 transition-colors cursor-pointer ${optStyle}`}
                         >
-                          <span className="font-mono-tabular font-semibold uppercase shrink-0 text-[#DFB968]">
+                          <span className="font-mono-tabular text-[15px] sm:text-base font-bold uppercase shrink-0 mt-0.5 text-[#DC4C4C]">
                             ({key})
                           </span>
                           <span className="flex-1">{question.options[key]}</span>
                           {isRevealed && isCorrectOpt && (
-                            <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0 mt-1" />
                           )}
                           {isRevealed && isSelected && !isCorrectOpt && (
-                            <XCircle className="w-4 h-4 text-[#FB7185] shrink-0 mt-0.5" />
+                            <XCircle className="w-4 h-4 text-[#DC4C4C] shrink-0 mt-1" />
                           )}
                         </motion.button>
                       );
@@ -273,13 +273,13 @@ export function BookmarksView({
                           setNoteDrafts((prev) => ({ ...prev, [question.id]: e.target.value }))
                         }
                         placeholder="Add key takeaway, elimination trick, or syllabus link…"
-                        className="flex-1 px-3.5 py-2 rounded-xl civix-input placeholder:text-[#6D6961]"
+                        className="flex-1 px-3.5 py-2 rounded-xl civix-input civix-input-crimson placeholder:text-[#6D6961]"
                       />
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
                         onClick={() => handleSaveNote(question.id)}
-                        className="min-h-[44px] px-4 text-xs font-semibold bg-[#F5F2EB]/[0.07] border border-[#F5F2EB]/[0.14] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.12] shrink-0 cursor-pointer"
+                        className="min-h-[44px] px-4 text-xs font-semibold bg-[#B91C1C]/18 border border-[#B91C1C]/40 rounded-xl text-[#E57373] hover:bg-[#B91C1C]/28 shrink-0 cursor-pointer"
                       >
                         Save Note
                       </motion.button>

@@ -230,7 +230,7 @@ export function DashboardView({
         </div>
 
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] text-xs font-mono-tabular text-[#F5F2EB]">
-          <Flame className="w-3.5 h-3.5 text-[#DFB968]" />
+          <Flame className="w-3.5 h-3.5 text-[#DC4C4C]" />
           <span>{profile.currentStreak}d streak</span>
           {profile.totalAttempted > 0 && (
             <>
@@ -250,11 +250,11 @@ export function DashboardView({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="civix-glass-champagne rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+          className="civix-glass-red rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-2xl bg-[#DFB968]/15 border border-[#DFB968]/30 flex items-center justify-center text-[#DFB968]">
+              <div className="w-11 h-11 rounded-2xl bg-[#B91C1C]/18 border border-[#B91C1C]/38 flex items-center justify-center text-[#DC4C4C]">
                 <Zap className="w-5 h-5" />
               </div>
               {todayOfficialAttempt ? (
@@ -265,7 +265,7 @@ export function DashboardView({
                   </span>
                 </span>
               ) : (
-                <span className="text-xs font-mono-tabular text-[#DFB968]">
+                <span className="text-xs font-mono-tabular text-[#DC4C4C]">
                   10 PYQs · 12 min
                 </span>
               )}
@@ -286,7 +286,7 @@ export function DashboardView({
               transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               onClick={() => onStartDaily(officialDailyQuestions, DEFAULT_DAILY_CONFIG, true)}
               disabled={officialDailyQuestions.length === 0}
-              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#DFB968] text-black rounded-2xl shadow-[0_0_26px_-6px_rgba(223,185,104,0.55)] hover:brightness-105 transition-all cursor-pointer disabled:opacity-40"
+              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#B91C1C] text-white rounded-2xl shadow-[0_0_26px_-6px_rgba(185,28,28,0.48)] hover:bg-[#DC2626] transition-all cursor-pointer disabled:opacity-40"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>{todayOfficialAttempt ? 'Retake Daily' : 'Start Daily Quiz'}</span>
@@ -300,7 +300,7 @@ export function DashboardView({
               aria-label="Customize Daily Quiz"
               className="min-h-[50px] min-w-[50px] px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.06] border border-[#F5F2EB]/[0.14] rounded-2xl hover:bg-[#F5F2EB]/[0.1] transition-colors cursor-pointer shrink-0"
             >
-              <SlidersHorizontal className="w-4 h-4 text-[#DFB968]" />
+              <SlidersHorizontal className="w-4 h-4 text-[#DC4C4C]" />
               <span className="hidden sm:inline">Customize</span>
             </motion.button>
           </div>
@@ -384,7 +384,7 @@ export function DashboardView({
                     <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
                       Customize Daily Quiz
                     </h3>
-                    <p className="text-xs font-mono-tabular text-[#DFB968]">
+                    <p className="text-xs font-mono-tabular text-[#DC4C4C]">
                       {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownHMS(msLeft)}
                     </p>
                   </div>
@@ -571,7 +571,7 @@ export function DashboardView({
                         }
                         className={`min-h-[44px] px-3.5 text-xs font-semibold rounded-xl border cursor-pointer ${
                           dailyConfig.timed
-                            ? 'bg-[#DFB968]/15 border-[#DFB968]/50 text-[#DFB968]'
+                            ? 'bg-[#B91C1C]/18 border-[#B91C1C]/50 text-[#E57373]'
                             : 'bg-[#F5F2EB]/[0.04] border-[#F5F2EB]/[0.12] text-[#A49F96]'
                         }`}
                       >
@@ -604,7 +604,7 @@ export function DashboardView({
                       onChange={(e) =>
                         setDailyConfig((prev) => ({ ...prev, instantFeedback: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#DFB968] rounded"
+                      className="w-4 h-4 accent-[#B91C1C] rounded"
                     />
                     <span>Reveal answer immediately after each selection</span>
                   </label>
@@ -616,7 +616,7 @@ export function DashboardView({
                       onChange={(e) =>
                         setDailyConfig((prev) => ({ ...prev, onlyUnattempted: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#DFB968] rounded"
+                      className="w-4 h-4 accent-[#B91C1C] rounded"
                     />
                     <span>Unattempted questions only</span>
                   </label>
@@ -630,7 +630,7 @@ export function DashboardView({
                   onClick={() => setRefreshNonce((n) => n + 1)}
                   className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] text-[#F5F2EB] rounded-xl hover:bg-[#F5F2EB]/[0.09] cursor-pointer"
                 >
-                  <RefreshCw className="w-4 h-4 text-[#DFB968]" />
+                  <RefreshCw className="w-4 h-4 text-[#DC4C4C]" />
                   <span>Shuffle Mix</span>
                 </motion.button>
 
@@ -642,7 +642,7 @@ export function DashboardView({
                     onStartDaily(customDailyQuestions, dailyConfig, isDailyDefault);
                   }}
                   disabled={customDailyQuestions.length === 0}
-                  className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(223,185,104,0.5)] cursor-pointer disabled:opacity-40"
+                  className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] shadow-[0_0_24px_-6px_rgba(185,28,28,0.45)] cursor-pointer disabled:opacity-40"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Start Quiz ({customDailyQuestions.length} Qs)</span>
@@ -717,7 +717,7 @@ export function DashboardView({
                   </motion.button>
 
                   <div className="p-4 rounded-2xl bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.1] space-y-2.5">
-                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#DFB968]">
+                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#DC4C4C]">
                       <span>OFFICIAL YEAR PAPER</span>
                       <FileCheck2 className="w-4 h-4" />
                     </div>
@@ -744,7 +744,7 @@ export function DashboardView({
                             selectedYearPaper
                           )
                         }
-                        className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer shrink-0"
+                        className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer shrink-0"
                       >
                         Start
                       </motion.button>

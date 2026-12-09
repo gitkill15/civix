@@ -1,5 +1,5 @@
 import type { User } from 'firebase/auth';
-import { LogIn, LogOut } from 'lucide-react';
+import { LogIn, LogOut, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { AppView } from '../types/pyq';
 
@@ -9,7 +9,9 @@ interface TopNavProps {
   onSelectView: (view: AppView) => void;
   user: User | null;
   authReady: boolean;
+  isSyncing: boolean;
   onSignIn: () => void;
+  onManualSync: () => void;
   onSignOut: () => void;
   sessionActive: boolean;
 }
@@ -26,7 +28,9 @@ export function TopNav({
   onSelectView,
   user,
   authReady,
+  isSyncing,
   onSignIn,
+  onManualSync,
   onSignOut,
   sessionActive,
 }: TopNavProps) {
@@ -47,7 +51,7 @@ export function TopNav({
           onClick={() => onSelectView('dashboard')}
           className="flex items-center gap-2.5 text-left shrink-0 cursor-pointer min-h-[44px] pr-2"
         >
-          <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#DFB968]/30 shrink-0 shadow-[0_0_14px_-4px_rgba(223,185,104,0.45)] bg-[#F5F2EB]">
+          <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#B91C1C]/40 shrink-0 shadow-[0_0_14px_-4px_rgba(185,28,28,0.45)] bg-[#F5F2EB]">
             <img
               src={logoUrl}
               alt="Civix"
@@ -60,7 +64,7 @@ export function TopNav({
           </span>
         </motion.button>
 
-        {/* Center Zone: Desktop 2-Tab Navigation */}
+        {/* Center Zone: Desktop 3-Tab Navigation */}
         <nav
           aria-label="Primary Navigation"
           className="hidden md:flex items-center gap-6"
@@ -74,7 +78,7 @@ export function TopNav({
                 onClick={() => onSelectView(item.id)}
                 className={`relative min-h-[44px] py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   isActive
-                    ? 'text-[#DFB968]'
+                    ? 'text-[#DC4C4C]'
                     : 'text-[#A49F96] hover:text-[#F5F2EB]'
                 }`}
               >
@@ -83,7 +87,7 @@ export function TopNav({
                   <motion.span
                     layoutId="civixDesktopActive"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-x-0 -bottom-2 h-[2px] bg-gradient-to-r from-[#DFB968] to-[#6EC8F5] shadow-[0_0_12px_rgba(223,185,104,0.65)]"
+                    className="absolute inset-x-0 -bottom-2 h-[2px] bg-gradient-to-r from-[#B91C1C] to-[#6EC8F5] shadow-[0_0_12px_rgba(185,28,28,0.65)]"
                   />
                 )}
               </button>
@@ -91,34 +95,52 @@ export function TopNav({
           })}
         </nav>
 
-        {/* Right Zone: Single Account Sync Action */}
-        <div className="shrink-0 flex items-center">
+        {/* Right Zone: Account Sync Controls */}
+        <div className="shrink-0 flex items-center gap-2">
           {!authReady ? (
             <span className="text-xs text-[#6D6961] whitespace-nowrap">Syncing…</span>
           ) : user ? (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={onSignOut}
-              disabled={sessionActive}
-              title={`Signed in as ${user.displayName || user.email || 'Learner'}. Tap to sign out.`}
-              className="inline-flex items-center gap-2 min-h-[44px] px-3.5 text-xs sm:text-sm font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] rounded-xl hover:bg-[#F5F2EB]/[0.09] hover:border-[#DFB968]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45"
-            >
-              <span className="max-w-[110px] sm:max-w-[140px] truncate">
-                {user.displayName?.split(' ')[0] || 'Account'}
-              </span>
-              <LogOut className="w-3.5 h-3.5 text-[#A49F96]" />
-            </motion.button>
+            <>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={onManualSync}
+                disabled={isSyncing}
+                aria-label="Sync progress now"
+                title="Sync progress with cloud"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#6EC8F5] bg-[#6EC8F5]/10 border border-[#6EC8F5]/30 rounded-xl hover:bg-[#6EC8F5]/18 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isSyncing ? 'Syncing…' : 'Sync'}</span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                onClick={onSignOut}
+                disabled={sessionActive}
+                title={`Signed in as ${user.displayName || user.email || 'Learner'}. Tap to sign out.`}
+                className="inline-flex items-center gap-2 min-h-[44px] px-3.5 text-xs sm:text-sm font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] rounded-xl hover:bg-[#F5F2EB]/[0.09] hover:border-[#B91C1C]/45 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45"
+              >
+                <span className="max-w-[96px] sm:max-w-[140px] truncate">
+                  {user.displayName?.split(' ')[0] || 'Account'}
+                </span>
+                <LogOut className="w-3.5 h-3.5 text-[#A49F96]" />
+              </motion.button>
+            </>
           ) : (
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onSignIn}
-              className="inline-flex items-center gap-2 min-h-[44px] px-3.5 text-xs sm:text-sm font-medium text-[#DFB968] bg-[#DFB968]/10 border border-[#DFB968]/30 rounded-xl hover:bg-[#DFB968]/18 hover:border-[#DFB968]/55 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isSyncing}
+              className="inline-flex items-center gap-2 min-h-[44px] px-3.5 text-xs sm:text-sm font-medium text-[#DC4C4C] bg-[#B91C1C]/15 border border-[#B91C1C]/40 rounded-xl hover:bg-[#B91C1C]/25 hover:border-[#B91C1C]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
             >
               <LogIn className="w-4 h-4" />
-              <span className="sm:hidden">Sync</span>
-              <span className="hidden sm:inline">Sync with Google</span>
+              <span className="sm:hidden">{isSyncing ? 'Syncing…' : 'Sync'}</span>
+              <span className="hidden sm:inline">
+                {isSyncing ? 'Connecting…' : 'Sync with Google'}
+              </span>
             </motion.button>
           )}
         </div>

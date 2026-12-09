@@ -10,7 +10,13 @@ import { PyqBankView } from './components/PyqBankView';
 import { QuizRunner } from './components/QuizRunner';
 import { SplashScreen } from './components/SplashScreen';
 import { TopNav } from './components/TopNav';
-import { auth, signInWithGoogle, signOutUser } from './firebase';
+import {
+  auth,
+  checkGoogleRedirectResult,
+  formatAuthSyncError,
+  signInWithGoogle,
+  signOutUser,
+} from './firebase';
 import {
   type AppProgressState,
   clearAttemptTopicsCache,
@@ -23,6 +29,7 @@ import {
   createEmptySubjectStats,
   loadCloudProgressState,
   loadLocalProgressState,
+  mergeLocalProgressIntoCloud,
   saveAttemptTopicsToCache,
   saveLocalProgressState,
 } from './services/persistenceService';
@@ -64,6 +71,7 @@ export default function App() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const [progress, setProgress] = useState<AppProgressState>(() => loadLocalProgressState());
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -103,32 +111,6 @@ export default function App() {
     };
   }, []);
 
-  // 2. Auth readiness gate + cloud progress loader
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-
-      if (nextUser) {
-        try {
-          setSyncError(null);
-          const cloudState = await loadCloudProgressState(
-            nextUser.uid,
-            nextUser.displayName || nextUser.email || 'Aspirant'
-          );
-          setProgress(cloudState);
-        } catch (err) {
-          setSyncError(
-            err instanceof Error ? err.message : 'Could not sync progress from database.'
-          );
-        }
-      } else {
-        setProgress(loadLocalProgressState());
-      }
-    });
-    return () => unsub();
-  }, []);
-
   const questionsById = useMemo(() => {
     const map = new Map<string, ParsedQuestion>();
     for (const q of questions) map.set(q.id, q);
@@ -145,22 +127,94 @@ export default function App() {
     return map;
   }, [questions]);
 
+  // 2. Handle mobile redirect sign-in result if returning from Google redirect
+  useEffect(() => {
+    void checkGoogleRedirectResult().catch((err) => {
+      setSyncError(formatAuthSyncError(err));
+    });
+  }, []);
+
+  // 3. Auth readiness gate + cloud progress loader & local-to-cloud merge
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+
+      if (nextUser) {
+        setIsSyncing(true);
+        try {
+          setSyncError(null);
+          const localSnapshot = loadLocalProgressState();
+          const cloudState = await loadCloudProgressState(
+            nextUser.uid,
+            nextUser.displayName || nextUser.email || 'Aspirant'
+          );
+          const merged = await mergeLocalProgressIntoCloud(
+            nextUser.uid,
+            localSnapshot,
+            cloudState,
+            questionsByYear
+          );
+          setProgress(merged);
+          saveLocalProgressState(merged);
+        } catch (err) {
+          setSyncError(formatAuthSyncError(err));
+        } finally {
+          setIsSyncing(false);
+        }
+      } else {
+        setProgress(loadLocalProgressState());
+      }
+    });
+    return () => unsub();
+  }, [questionsByYear]);
+
   function updateLocalAndPersist(nextState: AppProgressState) {
     setProgress(nextState);
-    if (!user) {
-      saveLocalProgressState(nextState);
-    }
+    // Always mirror locally so mobile reloads/offline sessions keep progress intact
+    saveLocalProgressState(nextState);
   }
 
   async function handleSignIn() {
     try {
       setSyncError(null);
+      setIsSyncing(true);
       await signInWithGoogle();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in cancelled.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setSyncError(msg);
+      const code = (err as { code?: string })?.code || '';
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setSyncError(formatAuthSyncError(err));
       }
+    } finally {
+      setIsSyncing(false);
+    }
+  }
+
+  async function handleManualSync() {
+    if (!user) {
+      await handleSignIn();
+      return;
+    }
+    setIsSyncing(true);
+    try {
+      setSyncError(null);
+      const localSnapshot = loadLocalProgressState();
+      const cloudState = await loadCloudProgressState(
+        user.uid,
+        user.displayName || user.email || 'Aspirant'
+      );
+      const merged = await mergeLocalProgressIntoCloud(
+        user.uid,
+        localSnapshot,
+        cloudState,
+        questionsByYear
+      );
+      setProgress(merged);
+      saveLocalProgressState(merged);
+    } catch (err) {
+      setSyncError(formatAuthSyncError(err));
+    } finally {
+      setIsSyncing(false);
     }
   }
 
@@ -169,7 +223,7 @@ export default function App() {
       await signOutUser();
       setActiveSession(null);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : 'Failed to sign out.');
+      setSyncError(formatAuthSyncError(err));
     }
   }
 
@@ -198,7 +252,7 @@ export default function App() {
       try {
         await cloudToggleBookmark(user.uid, question, currentlyBookmarked);
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to update bookmark.');
+        setSyncError(formatAuthSyncError(err));
       }
     }
   }
@@ -217,7 +271,7 @@ export default function App() {
       try {
         await cloudUpdateBookmarkNote(user.uid, questionId, cleanNote);
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to save bookmark note.');
+        setSyncError(formatAuthSyncError(err));
       }
     }
   }
@@ -262,7 +316,7 @@ export default function App() {
           questionsByYear
         );
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to save session to cloud.');
+        setSyncError(formatAuthSyncError(err));
       }
     }
   }
@@ -288,7 +342,7 @@ export default function App() {
       try {
         await cloudResetProgress(user.uid, prevSnapshot);
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to reset cloud progress.');
+        setSyncError(formatAuthSyncError(err));
       }
     }
   }
@@ -394,14 +448,16 @@ export default function App() {
           onSelectView={handleSelectNav}
           user={user}
           authReady={authReady}
+          isSyncing={isSyncing}
           onSignIn={handleSignIn}
+          onManualSync={handleManualSync}
           onSignOut={handleSignOut}
           sessionActive={Boolean(activeSession)}
         />
 
         {syncError && (
           <div className="relative z-10 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4">
-            <div className="bg-rose-500/15 border border-rose-400/40 text-rose-200 rounded-xl px-4 py-3 text-xs flex items-center justify-between gap-4">
+            <div className="bg-[#B91C1C]/15 border border-[#B91C1C]/45 text-[#E57373] rounded-xl px-4 py-3 text-xs leading-relaxed flex items-center justify-between gap-4">
               <span>{syncError}</span>
               <button
                 type="button"
