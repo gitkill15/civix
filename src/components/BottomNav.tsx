@@ -32,7 +32,7 @@ export function BottomNav({ activeView, onSelectView }: BottomNavProps) {
     >
       <nav
         aria-label="Bottom Navigation"
-        className="pointer-events-auto max-w-[420px] mx-auto grid grid-cols-3 items-center p-1.5 rounded-2xl bg-[#0B0C10]/90 backdrop-blur-2xl border border-[#F5F2EB]/[0.12] shadow-[0_18px_40px_-10px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(237,234,228,0.08)]"
+        className="pointer-events-auto max-w-[420px] mx-auto grid grid-cols-3 items-center p-1.5 rounded-2xl bg-[#050A18]/92 backdrop-blur-2xl border border-[#93C5FD]/[0.14] shadow-[0_18px_40px_-10px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(186,230,253,0.1)]"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -45,14 +45,14 @@ export function BottomNav({ activeView, onSelectView }: BottomNavProps) {
               transition={{ type: 'spring', stiffness: 520, damping: 32 }}
               onClick={() => onSelectView(tab.id)}
               className={`relative flex items-center justify-center gap-1.5 min-h-[48px] px-2 rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                isActive ? 'text-[#DC4C4C]' : 'text-[#A49F96] hover:text-[#F5F2EB]'
+                isActive ? 'text-[#93C5FD]' : 'text-[#94A3B8] hover:text-[#F1F5F9]'
               }`}
             >
               {isActive && (
                 <motion.span
                   layoutId="civixMobileDockIndicator"
                   transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#B91C1C]/22 to-[#B91C1C]/10 border border-[#B91C1C]/42 shadow-[0_0_22px_-6px_rgba(185,28,28,0.45)] -z-10"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-[#2563EB]/32 via-[#1D4ED8]/22 to-[#0284C7]/14 border border-[#3B82F6]/50 shadow-[0_0_24px_-6px_rgba(37,99,235,0.55)] -z-10"
                 />
               )}
               <Icon className="w-[17px] h-[17px] shrink-0" />

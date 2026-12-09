@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ModalPortal } from './ModalPortal';
 import type {
   AppView,
   OutcomesByQuestionId,
@@ -297,7 +298,7 @@ export function ProgressView({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={onPracticeIncorrect}
-            className="min-h-[44px] px-4 text-xs font-semibold bg-[#B91C1C]/15 border border-[#B91C1C]/40 text-[#E57373] rounded-xl hover:bg-[#B91C1C]/25 transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 text-xs font-semibold bg-[#2563EB]/15 border border-[#2563EB]/40 text-[#93C5FD] rounded-xl hover:bg-[#2563EB]/25 transition-colors cursor-pointer"
           >
             Revise {incorrectCount} Incorrect
           </motion.button>
@@ -318,7 +319,7 @@ export function ProgressView({
               {animatedQuizzes}
             </div>
           </div>
-          <AnimatedProgressRing percent={quizGoalRingPct} color="#C53030" />
+          <AnimatedProgressRing percent={quizGoalRingPct} color="#2563EB" />
         </motion.div>
 
         <motion.div
@@ -364,7 +365,7 @@ export function ProgressView({
               {formattedTimeSpent}
             </div>
           </div>
-          <AnimatedProgressRing percent={timeRingPct} color="#C53030" />
+          <AnimatedProgressRing percent={timeRingPct} color="#2563EB" />
         </motion.div>
       </section>
 
@@ -377,7 +378,7 @@ export function ProgressView({
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <CalendarIcon className="w-5 h-5 text-[#DC4C4C]" />
+            <CalendarIcon className="w-5 h-5 text-[#60A5FA]" />
             <div>
               <h2 className="font-display text-lg font-bold text-[#F5F2EB]">
                 {MONTH_NAMES[calMonth]} {calYear}
@@ -450,9 +451,9 @@ export function ProgressView({
                 aria-label={`${formatReadableDateKey(cell.dateKey)} (${dayAttempts.length} sessions)`}
                 className={`relative min-h-[46px] sm:min-h-[52px] rounded-xl flex flex-col items-center justify-center font-mono-tabular text-xs sm:text-sm transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-[#B91C1C] text-white font-bold shadow-[0_0_20px_-4px_rgba(185,28,28,0.6)]'
+                    ? 'bg-[#2563EB] text-white font-bold shadow-[0_0_20px_-4px_rgba(37,99,235,0.6)]'
                     : hasActivity
-                      ? 'bg-[#B91C1C]/18 border border-[#B91C1C]/42 text-[#F5F2EB] font-semibold hover:bg-[#B91C1C]/28'
+                      ? 'bg-[#2563EB]/18 border border-[#2563EB]/42 text-[#F5F2EB] font-semibold hover:bg-[#2563EB]/28'
                       : isToday
                         ? 'bg-[#6EC8F5]/10 border border-[#6EC8F5]/45 text-[#F5F2EB] font-medium'
                         : 'bg-[#F5F2EB]/[0.025] border border-[#F5F2EB]/[0.06] text-[#A49F96] hover:bg-[#F5F2EB]/[0.06] hover:text-[#F5F2EB]'
@@ -462,7 +463,7 @@ export function ProgressView({
                 {hasActivity && (
                   <span
                     className={`mt-1 w-1.5 h-1.5 rounded-full ${
-                      isSelected ? 'bg-white' : 'bg-[#DC4C4C]'
+                      isSelected ? 'bg-white' : 'bg-[#60A5FA]'
                     }`}
                   />
                 )}
@@ -503,7 +504,7 @@ export function ProgressView({
           className="w-full min-h-[64px] px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#F5F2EB]/[0.03] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#B91C1C]/15 border border-[#B91C1C]/35 flex items-center justify-center text-[#DC4C4C] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#2563EB]/15 border border-[#2563EB]/35 flex items-center justify-center text-[#60A5FA] shrink-0">
               <Bookmark className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -534,7 +535,7 @@ export function ProgressView({
             <button
               type="button"
               onClick={() => setResetOpen(true)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#A49F96] hover:text-[#DC4C4C] transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#A49F96] hover:text-[#60A5FA] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -566,7 +567,7 @@ export function ProgressView({
                       initial={{ width: 0 }}
                       animate={{ width: `${stat.attempted > 0 ? acc : 0}%` }}
                       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                      className="h-full bg-gradient-to-r from-[#C53030] to-[#6EC8F5] rounded-full"
+                      className="h-full bg-gradient-to-r from-[#2563EB] to-[#6EC8F5] rounded-full"
                     />
                   </div>
                 </div>
@@ -575,7 +576,7 @@ export function ProgressView({
                   type="button"
                   whileTap={{ scale: 0.94 }}
                   onClick={() => onPracticeSubject(slug)}
-                  className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.11] text-[#F5F2EB] rounded-xl hover:border-[#B91C1C]/50 shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.11] text-[#F5F2EB] rounded-xl hover:border-[#2563EB]/50 shrink-0 cursor-pointer"
                 >
                   Drill
                 </motion.button>
@@ -586,47 +587,48 @@ export function ProgressView({
       </section>
 
       {/* Date Activity Bottom Sheet */}
-      <AnimatePresence>
-        {selectedDateKey && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setSelectedDateKey(null)}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
-          >
+      <ModalPortal isOpen={Boolean(selectedDateKey)}>
+        <AnimatePresence>
+          {selectedDateKey && (
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-lg bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[82vh] flex flex-col overflow-hidden"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setSelectedDateKey(null)}
+              className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center pt-safe sm:p-4"
             >
-              <div className="pt-3 pb-3 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
-                <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#DC4C4C]">
-                      Activity Log
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full sm:max-w-lg bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[82dvh] flex flex-col overflow-hidden shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
+              >
+                <div className="pt-3 pb-3 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
+                  <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-mono-tabular uppercase tracking-wider text-[#60A5FA]">
+                        Activity Log
+                      </div>
+                      <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                        {formatReadableDateKey(selectedDateKey)}
+                      </h3>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
-                      {formatReadableDateKey(selectedDateKey)}
-                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDateKey(null)}
+                      aria-label="Close activity sheet"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDateKey(null)}
-                    aria-label="Close activity sheet"
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
                 </div>
-              </div>
 
-              <div className="p-5 pb-safe overflow-y-auto space-y-3">
+                <div className="p-5 pb-sheet-safe flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3">
                 {selectedDayAttempts.length === 0 ? (
                   <div className="py-8 text-center space-y-4">
                     <div className="w-12 h-12 rounded-2xl bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] flex items-center justify-center mx-auto text-[#A49F96]">
@@ -647,7 +649,7 @@ export function ProgressView({
                         setSelectedDateKey(null);
                         onStartOfficialDaily();
                       }}
-                      className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer"
+                      className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#2563EB] text-white rounded-xl hover:bg-[#1D4ED8] cursor-pointer"
                     >
                       <Play className="w-4 h-4 fill-current" />
                       <span>Start Today&apos;s Daily Quiz</span>
@@ -681,7 +683,7 @@ export function ProgressView({
                             </div>
                           </div>
                           <div className="text-right shrink-0 font-mono-tabular">
-                            <div className="text-sm font-bold text-[#DC4C4C]">
+                            <div className="text-sm font-bold text-[#60A5FA]">
                               {acc}%
                             </div>
                             <div className="text-xs text-[#A49F96]">
@@ -707,55 +709,58 @@ export function ProgressView({
                   })
                 )}
               </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </ModalPortal>
 
       {/* Reset Progress Confirmation Modal */}
-      <AnimatePresence>
-        {resetOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          >
+      <ModalPortal isOpen={resetOpen}>
+        <AnimatePresence>
+          {resetOpen && (
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="civix-glass rounded-2xl max-w-md w-full p-6 space-y-4"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
             >
-              <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
-                Reset all progress &amp; history?
-              </h3>
-              <p className="text-sm text-[#A49F96] leading-relaxed">
-                This clears your Civix streak, calendar activity, accuracy stats, and quiz history. Bookmarks remain saved.
-              </p>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setResetOpen(false)}
-                  className="min-h-[44px] px-4 text-sm font-medium border border-[#F5F2EB]/[0.14] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.06] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetOpen(false);
-                    onResetProgress();
-                  }}
-                  className="min-h-[44px] px-4 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer"
-                >
-                  Reset Stats
-                </button>
-              </div>
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="civix-glass rounded-2xl max-w-md w-full p-6 space-y-4"
+              >
+                <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                  Reset all progress &amp; history?
+                </h3>
+                <p className="text-sm text-[#A49F96] leading-relaxed">
+                  This clears your Civix streak, calendar activity, accuracy stats, and quiz history. Bookmarks remain saved.
+                </p>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setResetOpen(false)}
+                    className="min-h-[44px] px-4 text-sm font-medium border border-[#F5F2EB]/[0.14] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.06] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetOpen(false);
+                      onResetProgress();
+                    }}
+                    className="min-h-[44px] px-4 text-sm font-semibold bg-[#2563EB] text-white rounded-xl hover:bg-[#1D4ED8] cursor-pointer"
+                  >
+                    Reset Stats
+                  </button>
+                </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </ModalPortal>
     </div>
   );
 }

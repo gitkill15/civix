@@ -437,7 +437,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen flex flex-col bg-black text-[#F5F2EB] overflow-x-hidden">
+      <div className="relative min-h-screen flex flex-col bg-black text-[#F1F5F9] overflow-x-hidden">
         <AmbientBackdrop />
 
         <AnimatePresence>{showSplash && <SplashScreen logoUrl={LOGO_URL} />}</AnimatePresence>
@@ -457,7 +457,7 @@ export default function App() {
 
         {syncError && (
           <div className="relative z-10 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4">
-            <div className="bg-[#B91C1C]/15 border border-[#B91C1C]/45 text-[#E57373] rounded-xl px-4 py-3 text-xs leading-relaxed flex items-center justify-between gap-4">
+            <div className="bg-gradient-to-r from-[#1E3A8A]/35 to-[#0C4A6E]/25 border border-[#3B82F6]/45 text-[#93C5FD] rounded-xl px-4 py-3 text-xs leading-relaxed flex items-center justify-between gap-4">
               <span>{syncError}</span>
               <button
                 type="button"

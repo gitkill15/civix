@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { ModalPortal } from './ModalPortal';
 import type {
   DailyQuizConfig,
   MockQuizConfig,
@@ -230,7 +231,7 @@ export function DashboardView({
         </div>
 
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] text-xs font-mono-tabular text-[#F5F2EB]">
-          <Flame className="w-3.5 h-3.5 text-[#DC4C4C]" />
+          <Flame className="w-3.5 h-3.5 text-[#60A5FA]" />
           <span>{profile.currentStreak}d streak</span>
           {profile.totalAttempted > 0 && (
             <>
@@ -250,11 +251,11 @@ export function DashboardView({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="civix-glass-red rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+          className="civix-glass-blue rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-2xl bg-[#B91C1C]/18 border border-[#B91C1C]/38 flex items-center justify-center text-[#DC4C4C]">
+              <div className="w-11 h-11 rounded-2xl bg-[#2563EB]/18 border border-[#2563EB]/38 flex items-center justify-center text-[#60A5FA]">
                 <Zap className="w-5 h-5" />
               </div>
               {todayOfficialAttempt ? (
@@ -265,7 +266,7 @@ export function DashboardView({
                   </span>
                 </span>
               ) : (
-                <span className="text-xs font-mono-tabular text-[#DC4C4C]">
+                <span className="text-xs font-mono-tabular text-[#60A5FA]">
                   10 PYQs · 12 min
                 </span>
               )}
@@ -286,7 +287,7 @@ export function DashboardView({
               transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               onClick={() => onStartDaily(officialDailyQuestions, DEFAULT_DAILY_CONFIG, true)}
               disabled={officialDailyQuestions.length === 0}
-              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#B91C1C] text-white rounded-2xl shadow-[0_0_26px_-6px_rgba(185,28,28,0.48)] hover:bg-[#DC2626] transition-all cursor-pointer disabled:opacity-40"
+              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#2563EB] text-white rounded-2xl shadow-[0_0_26px_-6px_rgba(37,99,235,0.48)] hover:bg-[#1D4ED8] transition-all cursor-pointer disabled:opacity-40"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>{todayOfficialAttempt ? 'Retake Daily' : 'Start Daily Quiz'}</span>
@@ -300,7 +301,7 @@ export function DashboardView({
               aria-label="Customize Daily Quiz"
               className="min-h-[50px] min-w-[50px] px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.06] border border-[#F5F2EB]/[0.14] rounded-2xl hover:bg-[#F5F2EB]/[0.1] transition-colors cursor-pointer shrink-0"
             >
-              <SlidersHorizontal className="w-4 h-4 text-[#DC4C4C]" />
+              <SlidersHorizontal className="w-4 h-4 text-[#60A5FA]" />
               <span className="hidden sm:inline">Customize</span>
             </motion.button>
           </div>
@@ -359,47 +360,48 @@ export function DashboardView({
       </section>
 
       {/* Customize Daily Quiz Bottom Sheet */}
-      <AnimatePresence>
-        {dailySheetOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setDailySheetOpen(false)}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
-          >
+      <ModalPortal isOpen={dailySheetOpen}>
+        <AnimatePresence>
+          {dailySheetOpen && (
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setDailySheetOpen(false)}
+              className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center pt-safe sm:p-4"
             >
-              <div className="pt-3 pb-2 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
-                <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
-                      Customize Daily Quiz
-                    </h3>
-                    <p className="text-xs font-mono-tabular text-[#DC4C4C]">
-                      {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownHMS(msLeft)}
-                    </p>
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[86dvh] flex flex-col overflow-hidden shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
+              >
+                <div className="pt-3 pb-2.5 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
+                  <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                        Customize Daily Quiz
+                      </h3>
+                      <p className="text-xs font-mono-tabular text-[#60A5FA]">
+                        {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownHMS(msLeft)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDailySheetOpen(false)}
+                      aria-label="Close"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer shrink-0"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setDailySheetOpen(false)}
-                    aria-label="Close"
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
                 </div>
-              </div>
 
-              <div className="p-5 overflow-y-auto space-y-4">
+                <div className="p-5 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
@@ -571,7 +573,7 @@ export function DashboardView({
                         }
                         className={`min-h-[44px] px-3.5 text-xs font-semibold rounded-xl border cursor-pointer ${
                           dailyConfig.timed
-                            ? 'bg-[#B91C1C]/18 border-[#B91C1C]/50 text-[#E57373]'
+                            ? 'bg-[#2563EB]/18 border-[#2563EB]/50 text-[#93C5FD]'
                             : 'bg-[#F5F2EB]/[0.04] border-[#F5F2EB]/[0.12] text-[#A49F96]'
                         }`}
                       >
@@ -604,7 +606,7 @@ export function DashboardView({
                       onChange={(e) =>
                         setDailyConfig((prev) => ({ ...prev, instantFeedback: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#B91C1C] rounded"
+                      className="w-4 h-4 accent-[#2563EB] rounded"
                     />
                     <span>Reveal answer immediately after each selection</span>
                   </label>
@@ -616,21 +618,21 @@ export function DashboardView({
                       onChange={(e) =>
                         setDailyConfig((prev) => ({ ...prev, onlyUnattempted: e.target.checked }))
                       }
-                      className="w-4 h-4 accent-[#B91C1C] rounded"
+                      className="w-4 h-4 accent-[#2563EB] rounded"
                     />
                     <span>Unattempted questions only</span>
                   </label>
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 pb-safe border-t border-[#F5F2EB]/[0.08] bg-[#0B0C10] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              <div className="p-4 sm:p-5 pb-sheet-safe border-t border-[#F5F2EB]/[0.08] bg-[#0B0C10] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.96 }}
                   onClick={() => setRefreshNonce((n) => n + 1)}
                   className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] text-[#F5F2EB] rounded-xl hover:bg-[#F5F2EB]/[0.09] cursor-pointer"
                 >
-                  <RefreshCw className="w-4 h-4 text-[#DC4C4C]" />
+                  <RefreshCw className="w-4 h-4 text-[#60A5FA]" />
                   <span>Shuffle Mix</span>
                 </motion.button>
 
@@ -642,59 +644,61 @@ export function DashboardView({
                     onStartDaily(customDailyQuestions, dailyConfig, isDailyDefault);
                   }}
                   disabled={customDailyQuestions.length === 0}
-                  className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] shadow-[0_0_24px_-6px_rgba(185,28,28,0.45)] cursor-pointer disabled:opacity-40"
+                  className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#2563EB] text-white rounded-xl hover:bg-[#1D4ED8] shadow-[0_0_24px_-6px_rgba(37,99,235,0.45)] cursor-pointer disabled:opacity-40"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Start Quiz ({customDailyQuestions.length} Qs)</span>
                 </motion.button>
               </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </ModalPortal>
 
       {/* Mock Options Bottom Sheet */}
-      <AnimatePresence>
-        {mockSheetOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setMockSheetOpen(false)}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
-          >
+      <ModalPortal isOpen={mockSheetOpen}>
+        <AnimatePresence>
+          {mockSheetOpen && (
             <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMockSheetOpen(false)}
+              className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center pt-safe sm:p-4"
             >
-              <div className="pt-3 pb-2 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
-                <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
-                      Mock Exam Options
-                    </h3>
-                    <p className="text-xs font-mono-tabular text-[#6EC8F5]">
-                      Half-length sprints, official past papers &amp; custom builder
-                    </p>
+              <motion.div
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[86dvh] flex flex-col overflow-hidden shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
+              >
+                <div className="pt-3 pb-2.5 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
+                  <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                        Mock Exam Options
+                      </h3>
+                      <p className="text-xs font-mono-tabular text-[#6EC8F5]">
+                        Half-length sprints, official past papers &amp; custom builder
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMockSheetOpen(false)}
+                      aria-label="Close"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer shrink-0"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setMockSheetOpen(false)}
-                    aria-label="Close"
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
                 </div>
-              </div>
 
-              <div className="p-5 pb-safe overflow-y-auto space-y-5">
+                <div className="p-5 pb-sheet-safe flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5">
                 {/* Quick Mock Presets */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <motion.button
@@ -717,7 +721,7 @@ export function DashboardView({
                   </motion.button>
 
                   <div className="p-4 rounded-2xl bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.1] space-y-2.5">
-                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#DC4C4C]">
+                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#60A5FA]">
                       <span>OFFICIAL YEAR PAPER</span>
                       <FileCheck2 className="w-4 h-4" />
                     </div>
@@ -744,7 +748,7 @@ export function DashboardView({
                             selectedYearPaper
                           )
                         }
-                        className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#B91C1C] text-white rounded-xl hover:bg-[#DC2626] cursor-pointer shrink-0"
+                        className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#2563EB] text-white rounded-xl hover:bg-[#1D4ED8] cursor-pointer shrink-0"
                       >
                         Start
                       </motion.button>
@@ -883,10 +887,11 @@ export function DashboardView({
                   </motion.button>
                 </div>
               </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </ModalPortal>
     </div>
   );
 }
