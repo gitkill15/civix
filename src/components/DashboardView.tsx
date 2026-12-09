@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  Bookmark,
-  Calendar,
+  Award,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
   Flame,
   Play,
-  RotateCcw,
-  Target,
-  TrendingUp,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
-  AppView,
+  DailyQuizConfig,
+  MockQuizConfig,
   OutcomesByQuestionId,
   ParsedQuestion,
   QuizAttemptRecord,
@@ -21,9 +25,11 @@ import type {
 import { SUBJECT_LABELS, SUBJECT_SLUGS } from '../utils/questionParser';
 import {
   formatCountdownHMS,
-  formatDurationMMSS,
+  generateDailyQuizQuestions,
+  generateMockQuizQuestions,
   getLocalDateKey,
   getMsUntilMidnight,
+  isOfficialDailyDefaultConfig,
 } from '../utils/quizEngine';
 
 interface DashboardViewProps {
@@ -31,643 +37,851 @@ interface DashboardViewProps {
   profile: UserProfileDoc;
   attempts: QuizAttemptRecord[];
   outcomes: OutcomesByQuestionId;
-  bookmarkCount: number;
-  isSignedIn: boolean;
-  onNavigate: (view: AppView) => void;
-  onStartOfficialDaily: () => void;
-  onPracticeSubject: (slug: SubjectSlug) => void;
-  onPracticeIncorrect: () => void;
-  onUpdateDailyGoal: (goal: number) => void;
-  onResetProgress: () => void;
+  onStartDaily: (
+    selected: ParsedQuestion[],
+    config: DailyQuizConfig,
+    isOfficialDaily: boolean
+  ) => void;
+  onStartMock: (selected: ParsedQuestion[], config: MockQuizConfig) => void;
 }
 
-const ERAS = [
-  { label: '2021–2025', from: 2021, to: 2025 },
-  { label: '2016–2020', from: 2016, to: 2020 },
-  { label: '2011–2015', from: 2011, to: 2015 },
-  { label: '2006–2010', from: 2006, to: 2010 },
-  { label: '1995–2005', from: 1995, to: 2005 },
-];
+const DEFAULT_DAILY_CONFIG: DailyQuizConfig = {
+  questionCount: 10,
+  subjectSlug: 'all',
+  topic: 'all',
+  difficulty: 'all',
+  yearFrom: 1995,
+  yearTo: 2025,
+  timeBucket: 'all',
+  timed: true,
+  minutesLimit: 12,
+  instantFeedback: true,
+  onlyUnattempted: false,
+};
+
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export function DashboardView({
   questions,
   profile,
   attempts,
   outcomes,
-  bookmarkCount,
-  isSignedIn,
-  onNavigate,
-  onStartOfficialDaily,
-  onPracticeSubject,
-  onPracticeIncorrect,
-  onUpdateDailyGoal,
-  onResetProgress,
+  onStartDaily,
+  onStartMock,
 }: DashboardViewProps) {
+  const [dateKey, setDateKey] = useState(() => getLocalDateKey());
   const [msLeft, setMsLeft] = useState(() => getMsUntilMidnight());
-  const [resetOpen, setResetOpen] = useState(false);
-  const dateKey = getLocalDateKey();
+
+  const [dailySheetOpen, setDailySheetOpen] = useState(false);
+  const [mockSheetOpen, setMockSheetOpen] = useState(false);
+
+  // Daily customization state
+  const [dailyConfig, setDailyConfig] = useState<DailyQuizConfig>(DEFAULT_DAILY_CONFIG);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // Mock options state
+  const [selectedYearPaper, setSelectedYearPaper] = useState<number>(2025);
+  const [customMockConfig, setCustomMockConfig] = useState<MockQuizConfig>({
+    presetName: 'Custom Mock Test',
+    questionCount: 50,
+    durationMinutes: 60,
+    year: 'all',
+    subjectSlug: 'all',
+    difficulty: 'all',
+    negativeMarking: true,
+  });
 
   useEffect(() => {
-    const id = window.setInterval(() => setMsLeft(getMsUntilMidnight()), 1000);
+    const id = window.setInterval(() => {
+      const nextDate = getLocalDateKey();
+      if (nextDate !== dateKey) {
+        setDateKey(nextDate);
+        setRefreshNonce(0);
+      }
+      setMsLeft(getMsUntilMidnight());
+    }, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [dateKey]);
+
+  const todayOfficialAttempt = useMemo(
+    () => attempts.find((a) => a.mode === 'daily' && a.dateKey === dateKey),
+    [attempts, dateKey]
+  );
+
+  const officialDailyQuestions = useMemo(
+    () => generateDailyQuizQuestions(questions, DEFAULT_DAILY_CONFIG, dateKey, outcomes, 0),
+    [questions, dateKey, outcomes]
+  );
+
+  const customDailyQuestions = useMemo(
+    () => generateDailyQuizQuestions(questions, dailyConfig, dateKey, outcomes, refreshNonce),
+    [questions, dailyConfig, dateKey, outcomes, refreshNonce]
+  );
+
+  const availableTopics = useMemo(() => {
+    const set = new Set<string>();
+    for (const q of questions) {
+      if (dailyConfig.subjectSlug === 'all' || q.subjectSlug === dailyConfig.subjectSlug) {
+        set.add(q.topic);
+      }
+    }
+    return Array.from(set).sort();
+  }, [questions, dailyConfig.subjectSlug]);
+
+  const matchingDailyPoolCount = useMemo(() => {
+    return questions.filter((q) => {
+      if (q.answerStatus === 'dropped') return false;
+      if (q.year < dailyConfig.yearFrom || q.year > dailyConfig.yearTo) return false;
+      if (dailyConfig.subjectSlug !== 'all' && q.subjectSlug !== dailyConfig.subjectSlug) return false;
+      if (dailyConfig.topic !== 'all' && q.topic !== dailyConfig.topic) return false;
+      if (dailyConfig.difficulty !== 'all' && q.difficulty !== dailyConfig.difficulty) return false;
+      if (dailyConfig.timeBucket !== 'all' && q.timeBucket !== dailyConfig.timeBucket) return false;
+      if (dailyConfig.onlyUnattempted && outcomes[q.id]) return false;
+      return true;
+    }).length;
+  }, [questions, dailyConfig, outcomes]);
+
+  const yearCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const q of questions) {
+      counts.set(q.year, (counts.get(q.year) || 0) + 1);
+    }
+    return counts;
+  }, [questions]);
+
+  const matchingCustomMockCount = useMemo(() => {
+    return questions.filter((q) => {
+      if (q.answerStatus === 'dropped') return false;
+      if (customMockConfig.year !== 'all' && q.year !== customMockConfig.year) return false;
+      if (
+        customMockConfig.subjectSlug !== 'all' &&
+        q.subjectSlug !== customMockConfig.subjectSlug
+      ) {
+        return false;
+      }
+      if (customMockConfig.difficulty !== 'all' && q.difficulty !== customMockConfig.difficulty) {
+        return false;
+      }
+      return true;
+    }).length;
+  }, [questions, customMockConfig]);
+
+  function launchMockPreset(
+    presetName: string,
+    questionCount: number,
+    durationMinutes: number,
+    year: number | 'all' = 'all'
+  ) {
+    const cfg: MockQuizConfig = {
+      presetName,
+      questionCount,
+      durationMinutes,
+      year,
+      subjectSlug: 'all',
+      difficulty: 'all',
+      negativeMarking: true,
+    };
+    const selected = generateMockQuizQuestions(questions, cfg, String(Date.now()));
+    setMockSheetOpen(false);
+    onStartMock(selected, cfg);
+  }
+
+  function launchCustomMock() {
+    const selected = generateMockQuizQuestions(questions, customMockConfig, String(Date.now()));
+    setMockSheetOpen(false);
+    onStartMock(selected, customMockConfig);
+  }
 
   const overallAccuracy =
     profile.totalAttempted > 0
       ? Math.round((profile.totalCorrect / profile.totalAttempted) * 100)
       : 0;
 
-  const uniqueSolvedCount = Object.keys(outcomes).length;
-  const incorrectCount = useMemo(
-    () => Object.values(outcomes).filter((v) => v === 'incorrect').length,
-    [outcomes]
-  );
+  const firstName =
+    profile.displayName && profile.displayName !== 'Guest Learner'
+      ? profile.displayName.split(' ')[0]
+      : '';
 
-  const todayQuestionsSolved = useMemo(() => {
-    return attempts
-      .filter((a) => a.dateKey === dateKey)
-      .reduce((sum, a) => sum + a.correctCount + a.incorrectCount, 0);
-  }, [attempts, dateKey]);
-
-  const todayDailyDone = useMemo(
-    () => attempts.some((a) => a.mode === 'daily' && a.dateKey === dateKey),
-    [attempts, dateKey]
-  );
-
-  const subjectTotals = useMemo(() => {
-    const totals: Record<SubjectSlug, number> = {
-      polity: 0,
-      economy: 0,
-      history: 0,
-      geography: 0,
-      environment: 0,
-      science: 0,
-      current: 0,
-      aptitude: 0,
-    };
-    for (const q of questions) {
-      totals[q.subjectSlug] += 1;
-    }
-    return totals;
-  }, [questions]);
-
-  const eraStats = useMemo(() => {
-    return ERAS.map((era) => {
-      let total = 0;
-      let attempted = 0;
-      let correct = 0;
-      for (const q of questions) {
-        if (q.year >= era.from && q.year <= era.to) {
-          total += 1;
-          const out = outcomes[q.id];
-          if (out) {
-            attempted += 1;
-            if (out === 'correct') correct += 1;
-          }
-        }
-      }
-      return {
-        ...era,
-        total,
-        attempted,
-        correct,
-        accuracy: attempted > 0 ? Math.round((correct / attempted) * 100) : 0,
-      };
-    });
-  }, [questions, outcomes]);
-
-  const studyHoursMinutes = useMemo(() => {
-    const mins = Math.floor(profile.totalTimeSpentSec / 60);
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
-  }, [profile.totalTimeSpentSec]);
-
-  const goalPct = Math.min(
-    100,
-    Math.round((todayQuestionsSolved / Math.max(1, profile.dailyGoal)) * 100)
-  );
+  const isDailyDefault = isOfficialDailyDefaultConfig(dailyConfig) && refreshNonce === 0;
+  const paperCount = yearCounts.get(selectedYearPaper) || 100;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* Header & Quick CTAs */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-6 space-y-6">
+      {/* Uncluttered Greeting + Quiet Streak Chip */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div>
-          <p className="text-xs font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
-            Civix Prelims Archive (1995–2025) · {isSignedIn ? 'Cloud Synced' : 'Local Session'}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F4F7FB] mt-1">
-            Progress Hub
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2EB] tracking-tight">
+            {getTimeGreeting()}
+            {firstName ? `, ${firstName}` : ''}
           </h1>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={onStartOfficialDaily}
-            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.55)] hover:brightness-110 transition-all cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>{todayDailyDone ? "Retake Today's Daily Quiz" : "Start Today's Daily Quiz"}</span>
-          </motion.button>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={() => onNavigate('bank')}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium bg-white/[0.04] border border-white/[0.11] text-[#F4F7FB] rounded-xl hover:bg-white/[0.08] transition-colors cursor-pointer"
-          >
-            <span>Browse PYQ Bank</span>
-            <ArrowRight className="w-4 h-4 text-[#22D3EE]" />
-          </motion.button>
-        </div>
-      </div>
-
-      {/* KPI Strip */}
-      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="civix-glass-elevated rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Accuracy</span>
-            <TrendingUp className="w-3.5 h-3.5 text-[#22D3EE]" />
-          </div>
-          <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1.5">
-            {overallAccuracy}%
-          </div>
-          <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
-            {profile.totalCorrect} / {profile.totalAttempted} correct
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.04 }}
-          className="civix-glass rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Coverage</span>
-            <Target className="w-3.5 h-3.5 text-[#34D399]" />
-          </div>
-          <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1.5">
-            {uniqueSolvedCount}
-            <span className="text-xs font-normal text-[#94A3B8]"> / {questions.length}</span>
-          </div>
-          <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
-            {Math.round((uniqueSolvedCount / Math.max(1, questions.length)) * 100)}% explored
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.08 }}
-          className="civix-glass rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Streak</span>
-            <Flame className="w-3.5 h-3.5 text-[#FBBF24]" />
-          </div>
-          <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1.5">
-            {profile.currentStreak} <span className="text-xs font-normal text-[#94A3B8]">days</span>
-          </div>
-          <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
-            Best: {profile.longestStreak} days
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.12 }}
-          className="civix-glass rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Study Time</span>
-            <Calendar className="w-3.5 h-3.5 text-[#A78BFA]" />
-          </div>
-          <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1.5">
-            {studyHoursMinutes}
-          </div>
-          <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
-            {attempts.length} sessions logged
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.16 }}
-          className="civix-glass rounded-2xl p-4 sm:p-5 col-span-2 lg:col-span-1 flex lg:block items-center justify-between"
-        >
-          <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-[#94A3B8]">
-              <span>Saved Bookmarks</span>
-              <Bookmark className="w-3.5 h-3.5 text-[#FBBF24]" />
-            </div>
-            <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1">
-              {bookmarkCount}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('bookmarks')}
-            className="min-h-[44px] px-2 text-xs font-medium text-[#22D3EE] hover:text-[#67E8F9] cursor-pointer"
-          >
-            Open queue →
-          </button>
-        </motion.div>
-      </section>
-
-      {/* Daily Goal & Era Accuracy */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 civix-glass rounded-2xl p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#F4F7FB]">
-                Daily Practice Target ({dateKey})
-              </h2>
-              <p className="text-xs text-[#94A3B8] mt-0.5">
-                Next daily quiz refresh in{' '}
-                <span className="font-mono-tabular font-semibold text-[#22D3EE]">
-                  {formatCountdownHMS(msLeft)}
-                </span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-              <span>Goal:</span>
-              <select
-                value={profile.dailyGoal}
-                onChange={(e) => onUpdateDailyGoal(Number(e.target.value))}
-                className="px-2.5 py-1.5 text-xs font-mono-tabular rounded-xl civix-input"
-              >
-                {[5, 10, 15, 20, 30, 50].map((g) => (
-                  <option key={g} value={g}>
-                    {g} Qs
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-mono-tabular">
-              <span className="text-[#F4F7FB] font-medium">
-                {todayQuestionsSolved} / {profile.dailyGoal} questions today
-              </span>
-              <span className="text-[#22D3EE] font-semibold">{goalPct}%</span>
-            </div>
-            <div className="h-2.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${goalPct}%` }}
-                transition={{ duration: 0.5, ease: 'easeOut' }}
-                className="h-full bg-gradient-to-r from-[#22D3EE] to-[#8B5CF6] rounded-full shadow-[0_0_12px_rgba(34,211,238,0.5)]"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('daily')}
-              className="min-h-[44px] px-4 text-xs font-medium bg-white/[0.04] border border-white/[0.1] rounded-xl text-[#F4F7FB] hover:bg-white/[0.08] cursor-pointer"
-            >
-              Customize Daily Quiz
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => onNavigate('mock')}
-              className="min-h-[44px] px-4 text-xs font-medium bg-white/[0.04] border border-white/[0.1] rounded-xl text-[#F4F7FB] hover:bg-white/[0.08] cursor-pointer"
-            >
-              Take Timed Mock
-            </motion.button>
-            {incorrectCount > 0 && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                onClick={onPracticeIncorrect}
-                className="min-h-[44px] px-4 text-xs font-medium bg-rose-500/15 border border-rose-400/40 rounded-xl text-rose-200 hover:bg-rose-500/25 cursor-pointer"
-              >
-                Re-practice {incorrectCount} Incorrect PYQs
-              </motion.button>
-            )}
-          </div>
-        </div>
-
-        {/* Era-Wise Accuracy */}
-        <div className="civix-glass rounded-2xl p-5 sm:p-6 space-y-4">
-          <h2 className="font-display text-lg font-bold text-[#F4F7FB]">
-            Era-Wise Accuracy
-          </h2>
-          <div className="space-y-3">
-            {eraStats.map((era) => (
-              <div key={era.label} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono-tabular font-medium text-[#F4F7FB]">
-                    {era.label}
-                  </span>
-                  <span className="font-mono-tabular text-[#94A3B8]">
-                    {era.attempted}/{era.total} ·{' '}
-                    <span className="text-[#22D3EE] font-semibold">
-                      {era.attempted > 0 ? `${era.accuracy}%` : '—'}
-                    </span>
-                  </span>
-                </div>
-                <div className="h-1.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#34D399] to-[#22D3EE] rounded-full"
-                    style={{ width: `${era.attempted > 0 ? era.accuracy : 0}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Subject Mastery Breakdown */}
-      <section className="civix-glass rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08]">
-          <h2 className="font-display text-lg font-bold text-[#F4F7FB]">
-            Subject Mastery Breakdown
-          </h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
-            Track accuracy across every GS pillar and launch targeted drills.
+          <p className="text-xs sm:text-sm text-[#A49F96] mt-1 font-mono-tabular">
+            Daily refresh in {formatCountdownHMS(msLeft)}
           </p>
         </div>
 
-        {/* Mobile Stacked List (zero horizontal scroll) */}
-        <div className="divide-y divide-white/[0.06] sm:hidden">
-          {SUBJECT_SLUGS.map((slug) => {
-            const stat = profile.subjectStats[slug];
-            const acc =
-              stat.attempted > 0 ? Math.round((stat.correct / stat.attempted) * 100) : 0;
-            return (
-              <div key={slug} className="p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#F4F7FB] truncate">
-                      {SUBJECT_LABELS[slug]}
-                    </div>
-                    <div className="text-xs font-mono-tabular text-[#94A3B8]">
-                      {stat.correct}/{stat.attempted} solved · {subjectTotals[slug]} in bank
-                    </div>
-                  </div>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    onClick={() => onPracticeSubject(slug)}
-                    className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#22D3EE]/12 border border-[#22D3EE]/35 text-[#67E8F9] rounded-xl shrink-0 cursor-pointer"
-                  >
-                    Drill →
-                  </motion.button>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <div className="flex-1 h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-[#22D3EE] to-[#A78BFA] rounded-full"
-                      style={{ width: `${stat.attempted > 0 ? acc : 0}%` }}
-                    />
-                  </div>
-                  <span className="font-mono-tabular text-xs font-medium text-[#F4F7FB] w-9 text-right">
-                    {stat.attempted > 0 ? `${acc}%` : '—'}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Desktop Table */}
-        <div className="hidden sm:block">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-white/[0.08] bg-white/[0.02] text-left text-xs text-[#94A3B8]">
-                <th className="py-3 px-6 font-medium">Subject</th>
-                <th className="py-3 px-4 font-medium text-right">Bank Size</th>
-                <th className="py-3 px-4 font-medium text-right">Attempted</th>
-                <th className="py-3 px-4 font-medium text-right">Correct</th>
-                <th className="py-3 px-4 font-medium">Accuracy</th>
-                <th className="py-3 px-6 font-medium text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.06]">
-              {SUBJECT_SLUGS.map((slug) => {
-                const stat = profile.subjectStats[slug];
-                const acc =
-                  stat.attempted > 0 ? Math.round((stat.correct / stat.attempted) * 100) : 0;
-                return (
-                  <tr key={slug} className="hover:bg-white/[0.03] transition-colors">
-                    <td className="py-3 px-6 font-medium text-[#F4F7FB]">
-                      {SUBJECT_LABELS[slug]}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-tabular text-[#94A3B8]">
-                      {subjectTotals[slug]}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-tabular text-[#F4F7FB]">
-                      {stat.attempted}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-tabular text-[#34D399]">
-                      {stat.correct}
-                    </td>
-                    <td className="py-3 px-4 min-w-[160px]">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex-1 h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-[#22D3EE] to-[#8B5CF6] rounded-full"
-                            style={{ width: `${stat.attempted > 0 ? acc : 0}%` }}
-                          />
-                        </div>
-                        <span className="font-mono-tabular text-xs font-medium text-[#F4F7FB] w-9 text-right">
-                          {stat.attempted > 0 ? `${acc}%` : '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-6 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onPracticeSubject(slug)}
-                        className="min-h-[44px] px-2 text-xs font-semibold text-[#22D3EE] hover:text-[#67E8F9] cursor-pointer"
-                      >
-                        Practice →
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Recent Quiz & Mock History */}
-      <section className="civix-glass rounded-2xl overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#F4F7FB]">
-              Recent Quiz &amp; Mock History
-            </h2>
-            <p className="text-xs text-[#94A3B8]">
-              Completed Civix sessions with score, accuracy, and duration.
-            </p>
-          </div>
-          {attempts.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setResetOpen(true)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 text-xs font-medium text-[#94A3B8] border border-white/[0.1] rounded-xl hover:text-[#FB7185] hover:border-rose-400/40 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Progress</span>
-            </button>
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] text-xs font-mono-tabular text-[#F5F2EB]">
+          <Flame className="w-3.5 h-3.5 text-[#DFB968]" />
+          <span>{profile.currentStreak}d streak</span>
+          {profile.totalAttempted > 0 && (
+            <>
+              <span aria-hidden="true" className="text-[#6D6961]">
+                ·
+              </span>
+              <span className="text-[#6EC8F5]">{overallAccuracy}% acc</span>
+            </>
           )}
         </div>
+      </motion.section>
 
-        {attempts.length === 0 ? (
-          <div className="p-8 text-center space-y-4">
-            <p className="text-sm text-[#94A3B8]">
-              No completed sessions yet. Launch today&apos;s Daily Quiz to begin your Civix streak.
+      {/* Two Large, Clear Action Cards — Nothing Else Competes */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        {/* Card 1: Daily Quiz */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="civix-glass-champagne rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-11 h-11 rounded-2xl bg-[#DFB968]/15 border border-[#DFB968]/30 flex items-center justify-center text-[#DFB968]">
+                <Zap className="w-5 h-5" />
+              </div>
+              {todayOfficialAttempt ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-[#34D399]">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    Done ({todayOfficialAttempt.correctCount}/{todayOfficialAttempt.totalQuestions})
+                  </span>
+                </span>
+              ) : (
+                <span className="text-xs font-mono-tabular text-[#DFB968]">
+                  10 PYQs · 12 min
+                </span>
+              )}
+            </div>
+
+            <h2 className="font-display text-2xl sm:text-[28px] font-bold text-[#F5F2EB] leading-tight">
+              Daily Quiz
+            </h2>
+            <p className="text-sm text-[#A49F96] leading-relaxed">
+              Today&apos;s refreshed 10-question UPSC Prelims set with instant answer keys.
             </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 pt-2">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
-              onClick={onStartOfficialDaily}
-              className="min-h-[44px] px-5 py-2 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl cursor-pointer"
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              onClick={() => onStartDaily(officialDailyQuestions, DEFAULT_DAILY_CONFIG, true)}
+              disabled={officialDailyQuestions.length === 0}
+              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#DFB968] text-black rounded-2xl shadow-[0_0_26px_-6px_rgba(223,185,104,0.55)] hover:brightness-105 transition-all cursor-pointer disabled:opacity-40"
             >
-              Start Daily Quiz
+              <Play className="w-4 h-4 fill-current" />
+              <span>{todayOfficialAttempt ? 'Retake Daily' : 'Start Daily Quiz'}</span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              onClick={() => setDailySheetOpen(true)}
+              aria-label="Customize Daily Quiz"
+              className="min-h-[50px] min-w-[50px] px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.06] border border-[#F5F2EB]/[0.14] rounded-2xl hover:bg-[#F5F2EB]/[0.1] transition-colors cursor-pointer shrink-0"
+            >
+              <SlidersHorizontal className="w-4 h-4 text-[#DFB968]" />
+              <span className="hidden sm:inline">Customize</span>
             </motion.button>
           </div>
-        ) : (
-          <>
-            {/* Mobile Stacked History Rows */}
-            <div className="divide-y divide-white/[0.06] sm:hidden">
-              {attempts.slice(0, 20).map((att) => {
-                const attempted = att.correctCount + att.incorrectCount;
-                const acc =
-                  attempted > 0 ? Math.round((att.correctCount / attempted) * 100) : 0;
-                return (
-                  <div key={att.id} className="p-4 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#F4F7FB] truncate">
-                        {att.title}
-                      </div>
-                      <div className="text-xs font-mono-tabular text-[#94A3B8] mt-0.5">
-                        {att.dateKey} · {formatDurationMMSS(att.timeSpentSec)}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-mono-tabular text-sm font-semibold text-[#22D3EE]">
-                        {acc}%
-                      </div>
-                      <div className="font-mono-tabular text-xs text-[#94A3B8]">
-                        {att.score}/{att.maxScore}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+        </motion.div>
+
+        {/* Card 2: Full Mock Quiz */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.32, delay: 0.13, ease: [0.22, 1, 0.36, 1] }}
+          className="civix-glass-cyan rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="w-11 h-11 rounded-2xl bg-[#6EC8F5]/15 border border-[#6EC8F5]/30 flex items-center justify-center text-[#6EC8F5]">
+                <Award className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-mono-tabular text-[#6EC8F5]">
+                100 Qs · 120 min
+              </span>
             </div>
 
-            {/* Desktop Table */}
-            <div className="hidden sm:block">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-white/[0.08] bg-white/[0.02] text-left text-xs text-[#94A3B8]">
-                    <th className="py-3 px-6 font-medium">Date</th>
-                    <th className="py-3 px-4 font-medium">Session</th>
-                    <th className="py-3 px-4 font-medium">Mode</th>
-                    <th className="py-3 px-4 font-medium text-right">Score</th>
-                    <th className="py-3 px-4 font-medium text-right">Accuracy</th>
-                    <th className="py-3 px-6 font-medium text-right">Duration</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.06]">
-                  {attempts.slice(0, 20).map((att) => {
-                    const attempted = att.correctCount + att.incorrectCount;
-                    const acc =
-                      attempted > 0 ? Math.round((att.correctCount / attempted) * 100) : 0;
-                    const modeLabel =
-                      att.mode === 'daily'
-                        ? 'Daily Quiz'
-                        : att.mode === 'custom_daily'
-                          ? 'Custom Daily'
-                          : att.mode === 'mock'
-                            ? 'Mock Test'
-                            : 'PYQ Bank';
-                    return (
-                      <tr key={att.id} className="hover:bg-white/[0.03]">
-                        <td className="py-3 px-6 font-mono-tabular text-xs text-[#94A3B8] whitespace-nowrap">
-                          {att.dateKey}
-                        </td>
-                        <td className="py-3 px-4 font-medium text-[#F4F7FB]">{att.title}</td>
-                        <td className="py-3 px-4 text-xs text-[#94A3B8] whitespace-nowrap">
-                          {modeLabel}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-tabular text-[#F4F7FB] whitespace-nowrap">
-                          {att.score} / {att.maxScore}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-[#34D399]">
-                          {acc}%
-                        </td>
-                        <td className="py-3 px-6 text-right font-mono-tabular text-[#94A3B8]">
-                          {formatDurationMMSS(att.timeSpentSec)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+            <h2 className="font-display text-2xl sm:text-[28px] font-bold text-[#F5F2EB] leading-tight">
+              Full Mock Quiz
+            </h2>
+            <p className="text-sm text-[#A49F96] leading-relaxed">
+              Full GS Paper I simulation with official +2 / -0.66 negative marking.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 pt-2">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              onClick={() => launchMockPreset('Civix Full Mock (100Q)', 100, 120)}
+              className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#6EC8F5] text-black rounded-2xl shadow-[0_0_26px_-6px_rgba(110,200,245,0.5)] hover:brightness-105 transition-all cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start Full Mock</span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+              onClick={() => setMockSheetOpen(true)}
+              aria-label="Mock Quiz Options"
+              className="min-h-[50px] min-w-[50px] px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.06] border border-[#F5F2EB]/[0.14] rounded-2xl hover:bg-[#F5F2EB]/[0.1] transition-colors cursor-pointer shrink-0"
+            >
+              <SlidersHorizontal className="w-4 h-4 text-[#6EC8F5]" />
+              <span className="hidden sm:inline">Options</span>
+            </motion.button>
+          </div>
+        </motion.div>
       </section>
 
-      {/* Reset Confirmation Modal */}
+      {/* Customize Daily Quiz Bottom Sheet */}
       <AnimatePresence>
-        {resetOpen && (
+        {dailySheetOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            transition={{ duration: 0.2 }}
+            onClick={() => setDailySheetOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="civix-glass rounded-2xl max-w-md w-full p-6 space-y-4"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden"
             >
-              <h3 className="font-display text-lg font-bold text-[#F4F7FB]">
-                Reset all progress &amp; history?
-              </h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                This will clear your Civix streak, accuracy metrics, and quiz attempt history. Your saved bookmarks will be preserved.
-              </p>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
+              <div className="pt-3 pb-2 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
+                <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                      Customize Daily Quiz
+                    </h3>
+                    <p className="text-xs font-mono-tabular text-[#DFB968]">
+                      {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownHMS(msLeft)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDailySheetOpen(false)}
+                    aria-label="Close"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Question Count
+                    </label>
+                    <select
+                      value={dailyConfig.questionCount}
+                      onChange={(e) => {
+                        const count = Number(e.target.value);
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          questionCount: count,
+                          minutesLimit: Math.max(5, Math.round(count * 1.2)),
+                        }));
+                      }}
+                      className="w-full px-3 py-2.5 rounded-xl civix-input"
+                    >
+                      {[5, 10, 15, 20, 25, 30, 50].map((n) => (
+                        <option key={n} value={n}>
+                          {n} Questions
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Subject
+                    </label>
+                    <select
+                      value={dailyConfig.subjectSlug}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          subjectSlug: e.target.value as SubjectSlug | 'all',
+                          topic: 'all',
+                        }))
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl civix-input"
+                    >
+                      <option value="all">All Subjects</option>
+                      {SUBJECT_SLUGS.map((slug) => (
+                        <option key={slug} value={slug}>
+                          {SUBJECT_LABELS[slug]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Specific Topic
+                    </label>
+                    <select
+                      value={dailyConfig.topic}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({ ...prev, topic: e.target.value }))
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl civix-input"
+                    >
+                      <option value="all">All Topics ({availableTopics.length})</option>
+                      {availableTopics.map((topic) => (
+                        <option key={topic} value={topic}>
+                          {topic}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Difficulty
+                    </label>
+                    <select
+                      value={dailyConfig.difficulty}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          difficulty: e.target.value as DailyQuizConfig['difficulty'],
+                        }))
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl civix-input"
+                    >
+                      <option value="all">All Difficulties</option>
+                      <option value="Easy">Easy</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      From Year
+                    </label>
+                    <select
+                      value={dailyConfig.yearFrom}
+                      onChange={(e) => {
+                        const yf = Number(e.target.value);
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          yearFrom: yf,
+                          yearTo: Math.max(yf, prev.yearTo),
+                        }));
+                      }}
+                      className="w-full px-3 py-2.5 font-mono-tabular rounded-xl civix-input"
+                    >
+                      {Array.from({ length: 31 }, (_, i) => 1995 + i).map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      To Year
+                    </label>
+                    <select
+                      value={dailyConfig.yearTo}
+                      onChange={(e) => {
+                        const yt = Number(e.target.value);
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          yearTo: yt,
+                          yearFrom: Math.min(yt, prev.yearFrom),
+                        }));
+                      }}
+                      className="w-full px-3 py-2.5 font-mono-tabular rounded-xl civix-input"
+                    >
+                      {Array.from({ length: 31 }, (_, i) => 2025 - i).map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Question Pace
+                    </label>
+                    <select
+                      value={dailyConfig.timeBucket}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({
+                          ...prev,
+                          timeBucket: e.target.value as DailyQuizConfig['timeBucket'],
+                        }))
+                      }
+                      className="w-full px-3 py-2.5 rounded-xl civix-input"
+                    >
+                      <option value="all">Any Pace</option>
+                      <option value="quick">Quick (&lt;= 60s)</option>
+                      <option value="standard">Standard (60–90s)</option>
+                      <option value="deep">Deep Analysis (&gt; 90s)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#A49F96] mb-1.5">
+                      Timer ({dailyConfig.timed ? `${dailyConfig.minutesLimit} min` : 'Untimed'})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDailyConfig((prev) => ({ ...prev, timed: !prev.timed }))
+                        }
+                        className={`min-h-[44px] px-3.5 text-xs font-semibold rounded-xl border cursor-pointer ${
+                          dailyConfig.timed
+                            ? 'bg-[#DFB968]/15 border-[#DFB968]/50 text-[#DFB968]'
+                            : 'bg-[#F5F2EB]/[0.04] border-[#F5F2EB]/[0.12] text-[#A49F96]'
+                        }`}
+                      >
+                        {dailyConfig.timed ? 'Timed' : 'Untimed'}
+                      </button>
+                      {dailyConfig.timed && (
+                        <input
+                          type="number"
+                          min={2}
+                          max={180}
+                          value={dailyConfig.minutesLimit}
+                          onChange={(e) =>
+                            setDailyConfig((prev) => ({
+                              ...prev,
+                              minutesLimit: Math.min(180, Math.max(2, Number(e.target.value) || 10)),
+                            }))
+                          }
+                          className="w-24 px-3 py-2 font-mono-tabular rounded-xl civix-input"
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-1">
+                  <label className="flex items-center gap-3 min-h-[44px] text-sm text-[#F5F2EB] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dailyConfig.instantFeedback}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({ ...prev, instantFeedback: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-[#DFB968] rounded"
+                    />
+                    <span>Reveal answer immediately after each selection</span>
+                  </label>
+
+                  <label className="flex items-center gap-3 min-h-[44px] text-sm text-[#F5F2EB] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dailyConfig.onlyUnattempted}
+                      onChange={(e) =>
+                        setDailyConfig((prev) => ({ ...prev, onlyUnattempted: e.target.checked }))
+                      }
+                      className="w-4 h-4 accent-[#DFB968] rounded"
+                    />
+                    <span>Unattempted questions only</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 pb-safe border-t border-[#F5F2EB]/[0.08] bg-[#0B0C10] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <motion.button
                   type="button"
-                  onClick={() => setResetOpen(false)}
-                  className="min-h-[44px] px-4 text-sm font-medium border border-white/[0.12] rounded-xl text-[#F4F7FB] hover:bg-white/[0.06] cursor-pointer"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => setRefreshNonce((n) => n + 1)}
+                  className="min-h-[46px] inline-flex items-center justify-center gap-2 px-4 text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] text-[#F5F2EB] rounded-xl hover:bg-[#F5F2EB]/[0.09] cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
+                  <RefreshCw className="w-4 h-4 text-[#DFB968]" />
+                  <span>Shuffle Mix</span>
+                </motion.button>
+
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   onClick={() => {
-                    setResetOpen(false);
-                    onResetProgress();
+                    setDailySheetOpen(false);
+                    onStartDaily(customDailyQuestions, dailyConfig, isDailyDefault);
                   }}
-                  className="min-h-[44px] px-4 text-sm font-semibold bg-rose-500 text-white rounded-xl hover:bg-rose-400 cursor-pointer"
+                  disabled={customDailyQuestions.length === 0}
+                  className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(223,185,104,0.5)] cursor-pointer disabled:opacity-40"
                 >
-                  Reset Stats
-                </button>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Start Quiz ({customDailyQuestions.length} Qs)</span>
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mock Options Bottom Sheet */}
+      <AnimatePresence>
+        {mockSheetOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setMockSheetOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-2xl bg-[#0B0C10] border-t sm:border border-[#F5F2EB]/[0.14] rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden"
+            >
+              <div className="pt-3 pb-2 px-5 border-b border-[#F5F2EB]/[0.08] shrink-0">
+                <div className="w-10 h-1 bg-[#F5F2EB]/20 rounded-full mx-auto mb-3 sm:hidden" />
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
+                      Mock Exam Options
+                    </h3>
+                    <p className="text-xs font-mono-tabular text-[#6EC8F5]">
+                      Half-length sprints, official past papers &amp; custom builder
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMockSheetOpen(false)}
+                    aria-label="Close"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-5 pb-safe overflow-y-auto space-y-5">
+                {/* Quick Mock Presets */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => launchMockPreset('Half-Paper Sprint Mock (50Q)', 50, 60)}
+                    className="text-left p-4 rounded-2xl bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.1] hover:border-[#6EC8F5]/45 transition-colors space-y-2 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#6EC8F5]">
+                      <span>HALF-LENGTH SPRINT</span>
+                      <Clock className="w-4 h-4" />
+                    </div>
+                    <div className="font-display text-base font-bold text-[#F5F2EB]">
+                      50 Questions · 60 min
+                    </div>
+                    <div className="text-xs text-[#A49F96] flex items-center gap-1">
+                      <span>Launch immediately</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </div>
+                  </motion.button>
+
+                  <div className="p-4 rounded-2xl bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.1] space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-mono-tabular text-[#DFB968]">
+                      <span>OFFICIAL YEAR PAPER</span>
+                      <FileCheck2 className="w-4 h-4" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={selectedYearPaper}
+                        onChange={(e) => setSelectedYearPaper(Number(e.target.value))}
+                        className="flex-1 px-2.5 py-2 font-mono-tabular rounded-xl civix-input"
+                      >
+                        {Array.from({ length: 31 }, (_, i) => 2025 - i).map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr} ({yearCounts.get(yr) || 100} Qs)
+                          </option>
+                        ))}
+                      </select>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() =>
+                          launchMockPreset(
+                            `UPSC Prelims ${selectedYearPaper} Paper`,
+                            paperCount,
+                            120,
+                            selectedYearPaper
+                          )
+                        }
+                        className="min-h-[44px] px-3.5 text-xs font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer shrink-0"
+                      >
+                        Start
+                      </motion.button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Custom Mock Builder */}
+                <div className="pt-4 border-t border-[#F5F2EB]/[0.08] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display text-base font-bold text-[#F5F2EB]">
+                      Custom Mock Builder
+                    </h4>
+                    <span className="font-mono-tabular text-xs text-[#6EC8F5]">
+                      {matchingCustomMockCount} eligible PYQs
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#A49F96] mb-1">
+                        Subject
+                      </label>
+                      <select
+                        value={customMockConfig.subjectSlug}
+                        onChange={(e) =>
+                          setCustomMockConfig((prev) => ({
+                            ...prev,
+                            subjectSlug: e.target.value as SubjectSlug | 'all',
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl civix-input"
+                      >
+                        <option value="all">All Subjects</option>
+                        {SUBJECT_SLUGS.map((slug) => (
+                          <option key={slug} value={slug}>
+                            {SUBJECT_LABELS[slug]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#A49F96] mb-1">
+                        Year
+                      </label>
+                      <select
+                        value={customMockConfig.year}
+                        onChange={(e) =>
+                          setCustomMockConfig((prev) => ({
+                            ...prev,
+                            year: e.target.value === 'all' ? 'all' : Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl civix-input"
+                      >
+                        <option value="all">All Years (1995–2025)</option>
+                        {Array.from({ length: 31 }, (_, i) => 2025 - i).map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#A49F96] mb-1">
+                        Difficulty
+                      </label>
+                      <select
+                        value={customMockConfig.difficulty}
+                        onChange={(e) =>
+                          setCustomMockConfig((prev) => ({
+                            ...prev,
+                            difficulty: e.target.value as MockQuizConfig['difficulty'],
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl civix-input"
+                      >
+                        <option value="all">Mixed Difficulty</option>
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#A49F96] mb-1">
+                        Questions ({Math.min(customMockConfig.questionCount, matchingCustomMockCount)})
+                      </label>
+                      <select
+                        value={customMockConfig.questionCount}
+                        onChange={(e) => {
+                          const count = Number(e.target.value);
+                          setCustomMockConfig((prev) => ({
+                            ...prev,
+                            questionCount: count,
+                            durationMinutes: Math.round(count * 1.2),
+                          }));
+                        }}
+                        className="w-full px-3 py-2 font-mono-tabular rounded-xl civix-input"
+                      >
+                        {[15, 25, 40, 50, 75, 100].map((n) => (
+                          <option key={n} value={n}>
+                            {n} Questions
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-3 min-h-[44px] text-sm text-[#F5F2EB] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={customMockConfig.negativeMarking}
+                      onChange={(e) =>
+                        setCustomMockConfig((prev) => ({
+                          ...prev,
+                          negativeMarking: e.target.checked,
+                        }))
+                      }
+                      className="w-4 h-4 accent-[#6EC8F5] rounded"
+                    />
+                    <span>Enable negative marking (+2 / -0.66)</span>
+                  </label>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={launchCustomMock}
+                    disabled={matchingCustomMockCount === 0}
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 text-sm font-semibold bg-[#6EC8F5] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(110,200,245,0.45)] cursor-pointer disabled:opacity-40"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Start Custom Mock ({customMockConfig.durationMinutes}m)</span>
+                  </motion.button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

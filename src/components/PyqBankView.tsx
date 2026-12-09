@@ -31,6 +31,7 @@ interface PyqBankViewProps {
   initialStatusFilter?: 'all' | 'unattempted' | 'incorrect' | 'correct' | 'bookmarked';
   onToggleBookmark: (q: ParsedQuestion) => void;
   onPracticeFiltered: (filtered: ParsedQuestion[], label: string) => void;
+  onOpenBookmarks: () => void;
 }
 
 const OPTION_KEYS: OptionKey[] = ['a', 'b', 'c', 'd'];
@@ -44,6 +45,7 @@ export function PyqBankView({
   initialStatusFilter = 'all',
   onToggleBookmark,
   onPracticeFiltered,
+  onOpenBookmarks,
 }: PyqBankViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [yearFilter, setYearFilter] = useState<number | 'all'>('all');
@@ -126,7 +128,7 @@ export function PyqBankView({
     if (subjectFilter !== 'all') parts.push(SUBJECT_LABELS[subjectFilter]);
     if (yearFilter !== 'all') parts.push(String(yearFilter));
     if (difficultyFilter !== 'all') parts.push(difficultyFilter);
-    const label = parts.length > 0 ? `Civix Bank · ${parts.join(' · ')}` : 'Civix Filtered Quiz';
+    const label = parts.length > 0 ? `PYQ Bank · ${parts.join(' · ')}` : 'Filtered PYQ Quiz';
     onPracticeFiltered(usable, label);
   }
 
@@ -138,39 +140,53 @@ export function PyqBankView({
     (timeFilter !== 'all' ? 1 : 0) +
     (statusFilter !== 'all' ? 1 : 0);
 
+  const bookmarkCount = Object.keys(bookmarks).length;
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
-            Civix Archive · 1995–2025 ({questions.length.toLocaleString()} PYQs)
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F4F7FB] mt-1">
-            PYQ Question Bank
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2EB] tracking-tight">
+            PYQ Bank
           </h1>
+          <p className="text-xs font-mono-tabular text-[#A49F96] mt-1">
+            {questions.length.toLocaleString()} Questions · Filter by year, subject, topic, difficulty &amp; time
+          </p>
         </div>
 
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          onClick={handleLaunchQuiz}
-          disabled={filteredQuestions.filter((q) => q.answerStatus !== 'dropped').length === 0}
-          className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.5)] cursor-pointer disabled:opacity-40"
-        >
-          <Play className="w-4 h-4 fill-current" />
-          <span>
-            Practice Filtered (
-            {Math.min(50, filteredQuestions.filter((q) => q.answerStatus !== 'dropped').length)} Qs)
-          </span>
-        </motion.button>
+        <div className="flex items-center gap-2.5">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={onOpenBookmarks}
+            className="min-h-[48px] inline-flex items-center justify-center gap-2 px-4 text-xs sm:text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] text-[#F5F2EB] rounded-xl hover:border-[#DFB968]/45 transition-colors cursor-pointer"
+          >
+            <Bookmark className="w-4 h-4 text-[#DFB968]" />
+            <span>Saved ({bookmarkCount})</span>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={handleLaunchQuiz}
+            disabled={filteredQuestions.filter((q) => q.answerStatus !== 'dropped').length === 0}
+            className="flex-1 sm:flex-initial min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(223,185,104,0.5)] cursor-pointer disabled:opacity-40"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            <span>
+              Practice (
+              {Math.min(50, filteredQuestions.filter((q) => q.answerStatus !== 'dropped').length)} Qs)
+            </span>
+          </motion.button>
+        </div>
       </div>
 
       {/* Multi-Faceted Filter Bar */}
       <section className="civix-glass rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex items-center gap-2.5">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#A49F96] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
@@ -179,18 +195,18 @@ export function PyqBankView({
                 setPage(1);
               }}
               placeholder="Search keywords, articles, schemes, places…"
-              className="w-full pl-10 pr-4 py-2 text-sm rounded-xl civix-input placeholder:text-[#64748B]"
+              className="w-full pl-10 pr-4 py-2 rounded-xl civix-input placeholder:text-[#6D6961]"
             />
           </div>
 
           <button
             type="button"
             onClick={() => setFiltersExpanded((v) => !v)}
-            className="sm:hidden min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium bg-white/[0.05] border border-white/[0.11] rounded-xl text-[#F4F7FB] shrink-0 cursor-pointer"
+            className="sm:hidden min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.11] rounded-xl text-[#F5F2EB] shrink-0 cursor-pointer"
           >
-            <SlidersHorizontal className="w-4 h-4 text-[#22D3EE]" />
+            <SlidersHorizontal className="w-4 h-4 text-[#DFB968]" />
             {activeFilterCount > 0 && (
-              <span className="font-mono-tabular text-[#22D3EE]">({activeFilterCount})</span>
+              <span className="font-mono-tabular text-[#DFB968]">({activeFilterCount})</span>
             )}
           </button>
         </div>
@@ -204,14 +220,14 @@ export function PyqBankView({
               className="grid grid-cols-2 lg:grid-cols-6 gap-3 overflow-hidden"
             >
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">Year</label>
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">Year</label>
                 <select
                   value={yearFilter}
                   onChange={(e) => {
                     setYearFilter(e.target.value === 'all' ? 'all' : Number(e.target.value));
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs font-mono-tabular rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 font-mono-tabular rounded-xl civix-input"
                 >
                   <option value="all">All Years</option>
                   {Array.from({ length: 31 }, (_, i) => 2025 - i).map((yr) => (
@@ -223,7 +239,7 @@ export function PyqBankView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">
                   Subject
                 </label>
                 <select
@@ -233,7 +249,7 @@ export function PyqBankView({
                     setTopicFilter('all');
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 rounded-xl civix-input"
                 >
                   <option value="all">All Subjects</option>
                   {SUBJECT_SLUGS.map((slug) => (
@@ -245,14 +261,14 @@ export function PyqBankView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">Topic</label>
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">Topic</label>
                 <select
                   value={topicFilter}
                   onChange={(e) => {
                     setTopicFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 rounded-xl civix-input"
                 >
                   <option value="all">All Topics ({availableTopics.length})</option>
                   {availableTopics.map((topic) => (
@@ -264,7 +280,7 @@ export function PyqBankView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">
                   Difficulty
                 </label>
                 <select
@@ -273,7 +289,7 @@ export function PyqBankView({
                     setDifficultyFilter(e.target.value as DifficultyLevel | 'all');
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 rounded-xl civix-input"
                 >
                   <option value="all">All Levels</option>
                   <option value="Easy">Easy</option>
@@ -283,7 +299,7 @@ export function PyqBankView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">
                   Est. Time
                 </label>
                 <select
@@ -292,7 +308,7 @@ export function PyqBankView({
                     setTimeFilter(e.target.value as TimeBucket | 'all');
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 rounded-xl civix-input"
                 >
                   <option value="all">Any Time</option>
                   <option value="quick">Quick (&lt;= 60s)</option>
@@ -302,7 +318,7 @@ export function PyqBankView({
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-[#94A3B8] mb-1">
+                <label className="block text-[11px] font-medium text-[#A49F96] mb-1">
                   Status
                 </label>
                 <select
@@ -311,7 +327,7 @@ export function PyqBankView({
                     setStatusFilter(e.target.value as typeof statusFilter);
                     setPage(1);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl civix-input"
+                  className="w-full px-2.5 py-2 rounded-xl civix-input"
                 >
                   <option value="all">All Questions</option>
                   <option value="unattempted">Unattempted</option>
@@ -324,24 +340,23 @@ export function PyqBankView({
           )}
         </AnimatePresence>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.08] text-xs">
-          <span className="font-mono-tabular text-[#94A3B8]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F5F2EB]/[0.08] text-xs">
+          <span className="font-mono-tabular text-[#A49F96]">
             Showing{' '}
-            <span className="text-[#F4F7FB] font-semibold">
+            <span className="text-[#F5F2EB] font-semibold">
               {filteredQuestions.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1}–
               {Math.min(safePage * PAGE_SIZE, filteredQuestions.length)}
             </span>{' '}
             of{' '}
-            <span className="text-[#22D3EE] font-semibold">
+            <span className="text-[#DFB968] font-semibold">
               {filteredQuestions.length.toLocaleString()}
-            </span>{' '}
-            PYQs
+            </span>
           </span>
 
           <button
             type="button"
             onClick={resetAllFilters}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-2 text-[#22D3EE] font-medium hover:text-[#67E8F9] cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-2 text-[#DFB968] font-medium hover:brightness-110 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset Filters
@@ -352,11 +367,11 @@ export function PyqBankView({
       {/* Question Cards */}
       {pageItems.length === 0 ? (
         <div className="civix-glass rounded-2xl p-10 text-center space-y-4">
-          <p className="text-sm text-[#94A3B8]">No questions match your selected filters.</p>
+          <p className="text-sm text-[#A49F96]">No questions match your selected filters.</p>
           <button
             type="button"
             onClick={resetAllFilters}
-            className="min-h-[44px] px-5 py-2 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl cursor-pointer"
+            className="min-h-[44px] px-5 py-2 text-sm font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer"
           >
             Clear All Filters
           </button>
@@ -375,8 +390,8 @@ export function PyqBankView({
                 className="civix-glass rounded-2xl p-4 sm:p-6 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="text-xs font-mono-tabular text-[#94A3B8] leading-relaxed">
-                    <span className="font-semibold text-[#22D3EE]">{q.year}</span> · #
+                  <div className="text-xs font-mono-tabular text-[#A49F96] leading-relaxed">
+                    <span className="font-semibold text-[#DFB968]">{q.year}</span> · #
                     {q.questionNumber} · {q.subject} · {q.topic} · {q.difficulty} · ~
                     {q.estimatedTimeSec}s
                     {pastOutcome && (
@@ -397,7 +412,7 @@ export function PyqBankView({
                       onClick={() =>
                         setRevealedIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                       }
-                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-white/[0.04] border border-white/[0.09] rounded-xl text-[#94A3B8] hover:text-[#F4F7FB] cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] rounded-xl text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       {isRevealed ? 'Hide' : 'Key'}
@@ -409,8 +424,8 @@ export function PyqBankView({
                       onClick={() => onToggleBookmark(q)}
                       className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                         isBookmarked
-                          ? 'bg-amber-500/15 text-amber-200 border-amber-400/45'
-                          : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                          ? 'bg-[#DFB968]/15 text-[#DFB968] border-[#DFB968]/45'
+                          : 'bg-[#F5F2EB]/[0.05] text-[#A49F96] border-[#F5F2EB]/[0.1] hover:text-[#F5F2EB]'
                       }`}
                     >
                       <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
@@ -419,7 +434,7 @@ export function PyqBankView({
                   </div>
                 </div>
 
-                <div className="text-sm sm:text-[15px] leading-relaxed text-[#F4F7FB] whitespace-pre-line">
+                <div className="text-sm sm:text-[15px] leading-relaxed text-[#F5F2EB] whitespace-pre-line">
                   {q.stem}
                 </div>
 
@@ -429,7 +444,7 @@ export function PyqBankView({
                     const isCorrectOpt = q.correctOptions.includes(key);
 
                     let optStyle =
-                      'border-white/[0.08] bg-white/[0.025] hover:bg-white/[0.06] text-[#CBD5E1]';
+                      'border-[#F5F2EB]/[0.09] bg-[#F5F2EB]/[0.025] hover:bg-[#F5F2EB]/[0.06] text-[#D4D0C8]';
                     if (isRevealed) {
                       if (isCorrectOpt) {
                         optStyle =
@@ -450,7 +465,7 @@ export function PyqBankView({
                         }}
                         className={`min-h-[48px] text-left p-3.5 rounded-xl border text-sm flex items-start gap-2.5 transition-colors cursor-pointer ${optStyle}`}
                       >
-                        <span className="font-mono-tabular font-semibold uppercase shrink-0 text-[#22D3EE]">
+                        <span className="font-mono-tabular font-semibold uppercase shrink-0 text-[#DFB968]">
                           ({key})
                         </span>
                         <span className="flex-1">{q.options[key]}</span>
@@ -466,8 +481,8 @@ export function PyqBankView({
                 </div>
 
                 {isRevealed && (
-                  <div className="text-xs text-[#94A3B8] pt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-[#F4F7FB]">
+                  <div className="text-xs text-[#A49F96] pt-1 flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-[#F5F2EB]">
                       Official Answer:{' '}
                       <span className="font-mono-tabular uppercase text-[#34D399]">
                         {q.correctOptions.length > 0
@@ -475,7 +490,7 @@ export function PyqBankView({
                           : 'Dropped / None'}
                       </span>
                     </span>
-                    {q.answerNote && <span className="text-amber-200">· {q.answerNote}</span>}
+                    {q.answerNote && <span className="text-[#DFB968]">· {q.answerNote}</span>}
                   </div>
                 )}
               </article>
@@ -495,14 +510,14 @@ export function PyqBankView({
               setPage((p) => Math.max(1, p - 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-sm font-medium bg-white/[0.04] border border-white/[0.1] rounded-xl text-[#F4F7FB] hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
             Prev
           </motion.button>
 
-          <span className="font-mono-tabular text-xs text-[#94A3B8]">
-            Page <span className="text-[#F4F7FB] font-semibold">{safePage}</span> of {totalPages}
+          <span className="font-mono-tabular text-xs text-[#A49F96]">
+            Page <span className="text-[#F5F2EB] font-semibold">{safePage}</span> of {totalPages}
           </span>
 
           <motion.button
@@ -513,7 +528,7 @@ export function PyqBankView({
               setPage((p) => Math.min(totalPages, p + 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-sm font-medium bg-white/[0.04] border border-white/[0.1] rounded-xl text-[#F4F7FB] hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 text-sm font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.08] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
           >
             Next
             <ChevronRight className="w-4 h-4" />

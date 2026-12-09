@@ -118,6 +118,8 @@ export function QuizRunner({
     const rawScore = correctCount * posMark - incorrectCount * negMark;
     const maxScore = questions.length * posMark;
 
+    const topics = Array.from(new Set(questions.map((q) => q.topic))).slice(0, 12);
+
     onCompleteSession(
       {
         mode: session.mode,
@@ -131,6 +133,7 @@ export function QuizRunner({
         totalQuestions: questions.length,
         timeSpentSec: Math.max(1, finalElapsedSec),
         negativeMarking: session.negativeMarking,
+        topics,
       },
       questionResults
     );
@@ -227,11 +230,11 @@ export function QuizRunner({
     return (
       <div className="max-w-3xl mx-auto py-12 px-4">
         <div className="civix-glass rounded-2xl p-8 text-center space-y-4">
-          <p className="text-sm text-[#94A3B8]">No questions matched this configuration.</p>
+          <p className="text-sm text-[#A49F96]">No questions matched this configuration.</p>
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl cursor-pointer"
           >
             Back to Civix
           </button>
@@ -244,17 +247,18 @@ export function QuizRunner({
   if (submitted) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        key="quiz-results"
+        initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-nav-safe space-y-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
+            <p className="text-xs font-mono-tabular uppercase tracking-wider text-[#DFB968]">
               Session Complete · {session.dateKey}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F4F7FB] mt-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2EB] mt-1">
               {session.title}
             </h1>
           </div>
@@ -262,7 +266,7 @@ export function QuizRunner({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={onExit}
-            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_24px_-6px_rgba(34,211,238,0.5)] cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_24px_-6px_rgba(223,185,104,0.5)] cursor-pointer"
           >
             Return to Civix
           </motion.button>
@@ -270,29 +274,29 @@ export function QuizRunner({
 
         {/* Scorecard Metrics */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="civix-glass-elevated rounded-2xl p-4 sm:p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Final Score</div>
-            <div className="font-mono-tabular text-2xl font-bold text-[#F4F7FB] mt-1">
+          <div className="civix-glass-champagne rounded-2xl p-4 sm:p-5">
+            <div className="text-xs font-medium text-[#A49F96]">Final Score</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#F5F2EB] mt-1">
               {summary.score}{' '}
-              <span className="text-sm font-normal text-[#94A3B8]">/ {summary.maxScore}</span>
+              <span className="text-sm font-normal text-[#A49F96]">/ {summary.maxScore}</span>
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1">
+            <div className="text-[11px] text-[#A49F96] mt-1">
               {session.negativeMarking ? '+2 / -0.66 marking' : '+1 / 0 marking'}
             </div>
           </div>
 
           <div className="civix-glass rounded-2xl p-4 sm:p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Accuracy</div>
-            <div className="font-mono-tabular text-2xl font-bold text-[#22D3EE] mt-1">
+            <div className="text-xs font-medium text-[#A49F96]">Accuracy</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#6EC8F5] mt-1">
               {summary.accuracy}%
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1">
+            <div className="text-[11px] text-[#A49F96] mt-1">
               {summary.answered}/{questions.length} attempted
             </div>
           </div>
 
           <div className="civix-glass rounded-2xl p-4 sm:p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Correct</div>
+            <div className="text-xs font-medium text-[#A49F96]">Correct</div>
             <div className="font-mono-tabular text-2xl font-bold text-[#34D399] mt-1">
               {summary.correct}
             </div>
@@ -300,19 +304,19 @@ export function QuizRunner({
           </div>
 
           <div className="civix-glass rounded-2xl p-4 sm:p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Incorrect</div>
+            <div className="text-xs font-medium text-[#A49F96]">Incorrect</div>
             <div className="font-mono-tabular text-2xl font-bold text-[#FB7185] mt-1">
               {summary.incorrect}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1">{summary.unanswered} skipped</div>
+            <div className="text-[11px] text-[#A49F96] mt-1">{summary.unanswered} skipped</div>
           </div>
 
           <div className="civix-glass rounded-2xl p-4 sm:p-5 col-span-2 sm:col-span-1">
-            <div className="text-xs font-medium text-[#94A3B8]">Time Taken</div>
-            <div className="font-mono-tabular text-2xl font-bold text-[#A78BFA] mt-1">
+            <div className="text-xs font-medium text-[#A49F96]">Time Taken</div>
+            <div className="font-mono-tabular text-2xl font-bold text-[#DFB968] mt-1">
               {formatDurationMMSS(elapsedSec)}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1 font-mono-tabular">
+            <div className="text-[11px] text-[#A49F96] mt-1 font-mono-tabular">
               ~{Math.round(elapsedSec / Math.max(1, questions.length))}s / question
             </div>
           </div>
@@ -544,7 +548,7 @@ export function QuizRunner({
           } else if (isReview) {
             cellStyle = 'bg-amber-500/15 border-amber-400/50 text-amber-200';
           } else if (isAnswered) {
-            cellStyle = 'bg-[#22D3EE]/15 border-[#22D3EE]/50 text-[#67E8F9]';
+            cellStyle = 'bg-[#DFB968]/15 border-[#DFB968]/50 text-[#DFB968]';
           }
 
           return (
@@ -556,7 +560,7 @@ export function QuizRunner({
                 setPaletteSheetOpen(false);
               }}
               className={`relative min-h-[44px] rounded-xl border font-mono-tabular text-xs font-semibold transition-all cursor-pointer ${cellStyle} ${
-                isCurrent ? 'ring-2 ring-[#22D3EE] ring-offset-1 ring-offset-[#0C1018]' : ''
+                isCurrent ? 'ring-2 ring-[#DFB968] ring-offset-1 ring-offset-black' : ''
               }`}
             >
               {idx + 1}
@@ -571,9 +575,9 @@ export function QuizRunner({
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/[0.08] text-xs text-[#94A3B8]">
+      <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-[#F5F2EB]/[0.08] text-xs text-[#A49F96]">
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded bg-[#22D3EE]/20 border border-[#22D3EE]/60" />
+          <span className="w-3 h-3 rounded bg-[#DFB968]/20 border border-[#DFB968]/60" />
           <span>Answered ({summary.answered})</span>
         </div>
         <div className="flex items-center gap-2">
@@ -581,7 +585,7 @@ export function QuizRunner({
           <span>Review ({summary.review})</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-3 h-3 rounded bg-white/[0.04] border border-white/[0.15]" />
+          <span className="w-3 h-3 rounded bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.15]" />
           <span>Skipped ({summary.unanswered})</span>
         </div>
         <div className="flex items-center gap-2">
@@ -595,22 +599,22 @@ export function QuizRunner({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-nav-safe lg:pb-8">
       {/* Top Session Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-white/[0.08]">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#F5F2EB]/[0.08]">
         <div className="flex items-center gap-3 min-w-0">
           <motion.button
             type="button"
             whileTap={{ scale: 0.94 }}
             onClick={() => setConfirmExitOpen(true)}
             aria-label="Exit session"
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white/[0.04] border border-white/[0.09] text-[#94A3B8] hover:text-[#F4F7FB] cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] text-[#A49F96] hover:text-[#F5F2EB] cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
           </motion.button>
           <div className="min-w-0">
-            <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#22D3EE]">
+            <div className="text-[11px] font-mono-tabular uppercase tracking-wider text-[#DFB968]">
               Question {currentIdx + 1} / {questions.length}
             </div>
-            <h1 className="font-display text-base sm:text-xl font-bold text-[#F4F7FB] truncate">
+            <h1 className="font-display text-base sm:text-xl font-bold text-[#F5F2EB] truncate">
               {session.title}
             </h1>
           </div>
@@ -620,10 +624,10 @@ export function QuizRunner({
           <div className="flex items-center gap-2 min-h-[44px] px-3 civix-glass rounded-xl">
             <Clock
               className={`w-4 h-4 ${
-                session.timed && remainingSec < 120 ? 'text-[#FB7185]' : 'text-[#22D3EE]'
+                session.timed && remainingSec < 120 ? 'text-[#FB7185]' : 'text-[#6EC8F5]'
               }`}
             />
-            <span className="font-mono-tabular text-sm font-semibold text-[#F4F7FB]">
+            <span className="font-mono-tabular text-sm font-semibold text-[#F5F2EB]">
               {formatDurationMMSS(remainingSec)}
             </span>
           </div>
@@ -632,7 +636,7 @@ export function QuizRunner({
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={() => setConfirmSubmitOpen(true)}
-            className="min-h-[44px] px-4 text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_20px_-6px_rgba(34,211,238,0.55)] cursor-pointer"
+            className="min-h-[44px] px-4 text-xs sm:text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_20px_-6px_rgba(223,185,104,0.55)] cursor-pointer"
           >
             Submit
           </motion.button>
@@ -644,9 +648,9 @@ export function QuizRunner({
         {/* Left Zone: Question Card */}
         <div className="lg:col-span-8 civix-glass rounded-2xl p-4 sm:p-7 space-y-5">
           {/* Metadata + Flag/Bookmark Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
-            <div className="text-xs font-mono-tabular text-[#94A3B8] leading-relaxed">
-              <span className="text-[#F4F7FB] font-semibold">{currentQ.year}</span> · #
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#F5F2EB]/[0.08]">
+            <div className="text-xs font-mono-tabular text-[#A49F96] leading-relaxed">
+              <span className="text-[#F5F2EB] font-semibold">{currentQ.year}</span> · #
               {currentQ.questionNumber} · {currentQ.subject} · {currentQ.topic} ·{' '}
               {currentQ.difficulty} · ~{currentQ.estimatedTimeSec}s
             </div>
@@ -661,7 +665,7 @@ export function QuizRunner({
                 className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                   isMarkedCurrent
                     ? 'bg-amber-500/15 text-amber-200 border-amber-400/45'
-                    : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                    : 'bg-[#F5F2EB]/[0.04] text-[#A49F96] border-[#F5F2EB]/[0.09] hover:text-[#F5F2EB]'
                 }`}
               >
                 <Flag className="w-3.5 h-3.5" />
@@ -674,8 +678,8 @@ export function QuizRunner({
                 onClick={() => onToggleBookmark(currentQ)}
                 className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 text-xs font-medium rounded-xl border transition-colors cursor-pointer ${
                   isBookmarkedCurrent
-                    ? 'bg-amber-500/15 text-amber-200 border-amber-400/45'
-                    : 'bg-white/[0.04] text-[#94A3B8] border-white/[0.09] hover:text-[#F4F7FB]'
+                    ? 'bg-[#DFB968]/15 text-[#DFB968] border-[#DFB968]/45'
+                    : 'bg-[#F5F2EB]/[0.04] text-[#A49F96] border-[#F5F2EB]/[0.09] hover:text-[#F5F2EB]'
                 }`}
               >
                 <Bookmark className={`w-3.5 h-3.5 ${isBookmarkedCurrent ? 'fill-current' : ''}`} />
@@ -693,7 +697,7 @@ export function QuizRunner({
               transition={{ duration: 0.16 }}
               className="space-y-5"
             >
-              <div className="text-[15px] sm:text-base leading-relaxed text-[#F4F7FB] whitespace-pre-line">
+              <div className="text-[15px] sm:text-base leading-relaxed text-[#F5F2EB] whitespace-pre-line">
                 {currentQ.stem}
               </div>
 
@@ -703,7 +707,7 @@ export function QuizRunner({
                   const isCorrectOpt = currentQ.correctOptions.includes(key);
 
                   let cardStyle =
-                    'border-white/[0.09] bg-white/[0.025] hover:bg-white/[0.06] hover:border-white/[0.2] text-[#E2E8F0]';
+                    'border-[#F5F2EB]/[0.09] bg-[#F5F2EB]/[0.025] hover:bg-[#F5F2EB]/[0.06] hover:border-[#F5F2EB]/[0.2] text-[#D4D0C8]';
                   if (isRevealedCurrent) {
                     if (isCorrectOpt) {
                       cardStyle =
@@ -711,11 +715,11 @@ export function QuizRunner({
                     } else if (isSelected && !isCorrectOpt) {
                       cardStyle = 'border-rose-400/60 bg-rose-500/15 text-rose-100';
                     } else {
-                      cardStyle = 'border-white/[0.06] bg-white/[0.015] text-[#64748B]';
+                      cardStyle = 'border-[#F5F2EB]/[0.06] bg-[#F5F2EB]/[0.015] text-[#6D6961]';
                     }
                   } else if (isSelected) {
                     cardStyle =
-                      'border-[#22D3EE]/70 bg-[#22D3EE]/12 text-[#F4F7FB] font-medium shadow-[0_0_20px_-6px_rgba(34,211,238,0.45)]';
+                      'border-[#DFB968]/70 bg-[#DFB968]/12 text-[#F5F2EB] font-medium shadow-[0_0_20px_-6px_rgba(223,185,104,0.45)]';
                   }
 
                   return (
@@ -727,7 +731,7 @@ export function QuizRunner({
                       disabled={isRevealedCurrent}
                       className={`w-full min-h-[48px] text-left p-3.5 sm:p-4 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer disabled:cursor-default ${cardStyle}`}
                     >
-                      <span className="font-mono-tabular text-sm font-semibold uppercase shrink-0 mt-0.5 text-[#22D3EE]">
+                      <span className="font-mono-tabular text-sm font-semibold uppercase shrink-0 mt-0.5 text-[#DFB968]">
                         ({key})
                       </span>
                       <span className="text-sm sm:text-[15px] leading-snug flex-1">
@@ -796,7 +800,7 @@ export function QuizRunner({
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 text-sm font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_20px_-6px_rgba(34,211,238,0.5)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_20px_-6px_rgba(223,185,104,0.5)] cursor-pointer"
               >
                 Next Question
                 <ArrowRight className="w-4 h-4" />
@@ -806,7 +810,7 @@ export function QuizRunner({
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => setConfirmSubmitOpen(true)}
-                className="min-h-[44px] px-5 text-sm font-semibold bg-emerald-400 text-[#05070B] rounded-xl hover:bg-emerald-300 cursor-pointer"
+                className="min-h-[44px] px-5 text-sm font-semibold bg-emerald-400 text-black rounded-xl hover:bg-emerald-300 cursor-pointer"
               >
                 Finish &amp; Score
               </motion.button>
@@ -817,10 +821,10 @@ export function QuizRunner({
         {/* Desktop Right Palette */}
         <aside className="hidden lg:block lg:col-span-4 civix-glass rounded-2xl p-5 space-y-5 sticky top-24">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-[#F4F7FB]">
+            <h2 className="font-display text-base font-bold text-[#F5F2EB]">
               Question Palette
             </h2>
-            <span className="font-mono-tabular text-xs text-[#22D3EE]">
+            <span className="font-mono-tabular text-xs text-[#DFB968]">
               {summary.answered}/{questions.length} answered
             </span>
           </div>
@@ -829,7 +833,7 @@ export function QuizRunner({
       </div>
 
       {/* Mobile Sticky Thumb Navigation Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-[#080B12]/92 backdrop-blur-2xl border-t border-white/[0.1] pb-safe">
+      <div className="fixed bottom-0 left-0 right-0 z-30 lg:hidden bg-black/92 backdrop-blur-2xl border-t border-[#F5F2EB]/[0.1] pb-safe">
         <div className="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
           <motion.button
             type="button"
@@ -837,7 +841,7 @@ export function QuizRunner({
             onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
             disabled={currentIdx === 0}
             aria-label="Previous question"
-            className="min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center gap-1 text-xs font-medium bg-white/[0.05] border border-white/[0.1] rounded-xl text-[#F4F7FB] disabled:opacity-35 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3 inline-flex items-center justify-center gap-1 text-xs font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.1] rounded-xl text-[#F5F2EB] disabled:opacity-35 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Prev</span>
@@ -849,7 +853,7 @@ export function QuizRunner({
             onClick={handleClearResponse}
             disabled={!selectedForCurrent || isRevealedCurrent}
             aria-label="Clear selection"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white/[0.04] border border-white/[0.09] text-[#94A3B8] disabled:opacity-30 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#F5F2EB]/[0.04] border border-[#F5F2EB]/[0.09] text-[#A49F96] disabled:opacity-30 cursor-pointer"
           >
             <Eraser className="w-4 h-4" />
           </motion.button>
@@ -858,9 +862,9 @@ export function QuizRunner({
             type="button"
             whileTap={{ scale: 0.94 }}
             onClick={() => setPaletteSheetOpen(true)}
-            className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-mono-tabular font-medium bg-white/[0.05] border border-white/[0.12] rounded-xl text-[#F4F7FB] cursor-pointer"
+            className="min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-mono-tabular font-medium bg-[#F5F2EB]/[0.05] border border-[#F5F2EB]/[0.12] rounded-xl text-[#F5F2EB] cursor-pointer"
           >
-            <Grid2x2 className="w-4 h-4 text-[#22D3EE]" />
+            <Grid2x2 className="w-4 h-4 text-[#DFB968]" />
             <span>
               {currentIdx + 1}/{questions.length}
             </span>
@@ -871,7 +875,7 @@ export function QuizRunner({
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center gap-1.5 px-4 text-xs font-semibold bg-gradient-to-r from-[#22D3EE] to-[#38BDF8] text-[#05070B] rounded-xl shadow-[0_0_16px_-4px_rgba(34,211,238,0.5)] cursor-pointer"
+              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center gap-1.5 px-4 text-xs font-semibold bg-[#DFB968] text-black rounded-xl shadow-[0_0_16px_-4px_rgba(223,185,104,0.5)] cursor-pointer"
             >
               <span>Next</span>
               <ArrowRight className="w-4 h-4" />
@@ -881,7 +885,7 @@ export function QuizRunner({
               type="button"
               whileTap={{ scale: 0.94 }}
               onClick={() => setConfirmSubmitOpen(true)}
-              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center px-4 text-xs font-semibold bg-emerald-400 text-[#05070B] rounded-xl cursor-pointer"
+              className="min-h-[44px] flex-1 max-w-[140px] inline-flex items-center justify-center px-4 text-xs font-semibold bg-emerald-400 text-black rounded-xl cursor-pointer"
             >
               Finish
             </motion.button>
@@ -940,14 +944,14 @@ export function QuizRunner({
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="civix-glass-elevated rounded-2xl max-w-md w-full p-6 space-y-4"
+              className="civix-glass-champagne rounded-2xl max-w-md w-full p-6 space-y-4"
             >
-              <h3 className="font-display text-lg font-bold text-[#F4F7FB]">
+              <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
                 Submit this quiz session?
               </h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
+              <p className="text-sm text-[#A49F96] leading-relaxed">
                 You have answered{' '}
-                <span className="font-mono-tabular font-semibold text-[#22D3EE]">
+                <span className="font-mono-tabular font-semibold text-[#DFB968]">
                   {summary.answered} of {questions.length}
                 </span>{' '}
                 questions ({summary.unanswered} unanswered, {summary.review} marked for review).
@@ -956,14 +960,14 @@ export function QuizRunner({
                 <button
                   type="button"
                   onClick={() => setConfirmSubmitOpen(false)}
-                  className="min-h-[44px] px-4 text-sm font-medium border border-white/[0.12] rounded-xl text-[#F4F7FB] hover:bg-white/[0.06] cursor-pointer"
+                  className="min-h-[44px] px-4 text-sm font-medium border border-[#F5F2EB]/[0.14] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.06] cursor-pointer"
                 >
                   Keep Solving
                 </button>
                 <button
                   type="button"
                   onClick={() => finalizeSubmission(elapsedSec)}
-                  className="min-h-[44px] px-4 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl hover:bg-[#67E8F9] cursor-pointer"
+                  className="min-h-[44px] px-4 text-sm font-semibold bg-[#DFB968] text-black rounded-xl hover:brightness-105 cursor-pointer"
                 >
                   Confirm &amp; Score
                 </button>
@@ -988,17 +992,17 @@ export function QuizRunner({
               exit={{ scale: 0.95, opacity: 0 }}
               className="civix-glass rounded-2xl max-w-md w-full p-6 space-y-4"
             >
-              <h3 className="font-display text-lg font-bold text-[#F4F7FB]">
+              <h3 className="font-display text-lg font-bold text-[#F5F2EB]">
                 Leave active session?
               </h3>
-              <p className="text-sm text-[#94A3B8] leading-relaxed">
-                Progress from this unfinished attempt will not be recorded to your Civix dashboard until submitted.
+              <p className="text-sm text-[#A49F96] leading-relaxed">
+                Progress from this unfinished attempt will not be recorded to your Civix calendar until submitted.
               </p>
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setConfirmExitOpen(false)}
-                  className="min-h-[44px] px-4 text-sm font-medium border border-white/[0.12] rounded-xl text-[#F4F7FB] hover:bg-white/[0.06] cursor-pointer"
+                  className="min-h-[44px] px-4 text-sm font-medium border border-[#F5F2EB]/[0.14] rounded-xl text-[#F5F2EB] hover:bg-[#F5F2EB]/[0.06] cursor-pointer"
                 >
                   Resume Quiz
                 </button>

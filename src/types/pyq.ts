@@ -41,7 +41,7 @@ export interface ParsedQuestion {
   timeBucket: TimeBucket;
 }
 
-export type AppView = 'dashboard' | 'daily' | 'mock' | 'bank' | 'bookmarks';
+export type AppView = 'dashboard' | 'progress' | 'bank' | 'bookmarks';
 
 export type QuizMode = 'daily' | 'custom_daily' | 'mock' | 'bank';
 
@@ -115,6 +115,7 @@ export interface QuizAttemptRecord {
   totalQuestions: number;
   timeSpentSec: number;
   negativeMarking: boolean;
+  topics?: string[];
   createdAtMs: number;
 }
 

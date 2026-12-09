@@ -4,25 +4,26 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { BookmarksView } from './components/BookmarksView';
 import { BottomNav } from './components/BottomNav';
-import { DailyQuizView } from './components/DailyQuizView';
 import { DashboardView } from './components/DashboardView';
-import { MockQuizView } from './components/MockQuizView';
+import { ProgressView } from './components/ProgressView';
 import { PyqBankView } from './components/PyqBankView';
 import { QuizRunner } from './components/QuizRunner';
+import { SplashScreen } from './components/SplashScreen';
 import { TopNav } from './components/TopNav';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
 import {
   type AppProgressState,
+  clearAttemptTopicsCache,
   cloudRecordSession,
   cloudResetProgress,
   cloudToggleBookmark,
   cloudUpdateBookmarkNote,
-  cloudUpdateDailyGoal,
   computeUpdatedProgressAfterSession,
   createDefaultProfile,
   createEmptySubjectStats,
   loadCloudProgressState,
   loadLocalProgressState,
+  saveAttemptTopicsToCache,
   saveLocalProgressState,
 } from './services/persistenceService';
 import type {
@@ -42,7 +43,21 @@ import {
   getLocalDateKey,
 } from './utils/quizEngine';
 
+const RAW_BASE = import.meta.env.BASE_URL || '/';
+const NORMALIZED_BASE = RAW_BASE.endsWith('/') ? RAW_BASE : `${RAW_BASE}/`;
+const LOGO_URL = `${NORMALIZED_BASE}assets/aistudio/civix_logo_1785577071764_e4c56fd8.jpg`;
+
 export default function App() {
+  const [showSplash, setShowSplash] = useState(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   const [questions, setQuestions] = useState<ParsedQuestion[]>([]);
   const [datasetLoading, setDatasetLoading] = useState(true);
   const [datasetError, setDatasetError] = useState<string | null>(null);
@@ -61,6 +76,13 @@ export default function App() {
     subject: SubjectSlug | 'all';
     status: 'all' | 'unattempted' | 'incorrect' | 'correct' | 'bookmarked';
   }>({ key: 0, subject: 'all', status: 'all' });
+
+  // Splash intro timer
+  useEffect(() => {
+    if (!showSplash) return;
+    const id = window.setTimeout(() => setShowSplash(false), 900);
+    return () => window.clearTimeout(id);
+  }, [showSplash]);
 
   // 1. Load PYQ JSON dataset
   useEffect(() => {
@@ -200,22 +222,6 @@ export default function App() {
     }
   }
 
-  async function handleUpdateDailyGoal(goal: number) {
-    const clamped = Math.min(100, Math.max(1, Math.floor(goal)));
-    updateLocalAndPersist({
-      ...progress,
-      profile: { ...progress.profile, dailyGoal: clamped },
-    });
-
-    if (user) {
-      try {
-        await cloudUpdateDailyGoal(user.uid, clamped);
-      } catch (err) {
-        setSyncError(err instanceof Error ? err.message : 'Failed to update daily goal.');
-      }
-    }
-  }
-
   async function handleCompleteSession(
     attemptMeta: Omit<QuizAttemptRecord, 'id' | 'userId' | 'createdAtMs'>,
     results: Array<{ question: ParsedQuestion; outcome: QuestionOutcome }>
@@ -228,6 +234,8 @@ export default function App() {
       userId: uid,
       createdAtMs: Date.now(),
     };
+
+    saveAttemptTopicsToCache(attemptId, attempt.topics);
 
     const { nextProfile, nextOutcomes, touchedYears } = computeUpdatedProgressAfterSession(
       progress,
@@ -266,6 +274,8 @@ export default function App() {
       : createDefaultProfile('local_guest', 'Guest Learner');
     resetProfile.dailyGoal = progress.profile.dailyGoal;
     resetProfile.subjectStats = createEmptySubjectStats();
+
+    clearAttemptTopicsCache();
 
     updateLocalAndPersist({
       ...progress,
@@ -373,13 +383,15 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen flex flex-col bg-[#05070B] text-[#F4F7FB] overflow-x-hidden">
+      <div className="relative min-h-screen flex flex-col bg-black text-[#F5F2EB] overflow-x-hidden">
         <AmbientBackdrop />
 
+        <AnimatePresence>{showSplash && <SplashScreen logoUrl={LOGO_URL} />}</AnimatePresence>
+
         <TopNav
+          logoUrl={LOGO_URL}
           activeView={activeView}
           onSelectView={handleSelectNav}
-          bookmarkCount={bookmarkCount}
           user={user}
           authReady={authReady}
           onSignIn={handleSignIn}
@@ -388,7 +400,7 @@ export default function App() {
         />
 
         {syncError && (
-          <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4">
+          <div className="relative z-10 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-4">
             <div className="bg-rose-500/15 border border-rose-400/40 text-rose-200 rounded-xl px-4 py-3 text-xs flex items-center justify-between gap-4">
               <span>{syncError}</span>
               <button
@@ -404,127 +416,127 @@ export default function App() {
 
         <main className={`relative z-10 flex-1 ${activeSession ? '' : 'pb-nav-safe md:pb-10'}`}>
           {datasetLoading ? (
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-              <div className="h-8 w-56 bg-white/[0.06] rounded-xl animate-pulse" />
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-28 civix-glass rounded-2xl animate-pulse"
-                  />
-                ))}
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+              <div className="h-8 w-48 bg-[#F5F2EB]/[0.06] rounded-xl animate-pulse" />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="h-64 civix-glass rounded-3xl animate-pulse" />
+                <div className="h-64 civix-glass rounded-3xl animate-pulse" />
               </div>
-              <div className="h-64 civix-glass rounded-2xl animate-pulse" />
             </div>
           ) : datasetError ? (
             <div className="max-w-xl mx-auto px-4 py-16">
               <div className="civix-glass rounded-2xl p-8 space-y-3">
-                <h2 className="font-display text-xl font-bold text-[#F4F7FB]">
+                <h2 className="font-display text-xl font-bold text-[#F5F2EB]">
                   Could not load question bank
                 </h2>
-                <p className="text-sm text-[#94A3B8]">{datasetError}</p>
+                <p className="text-sm text-[#A49F96]">{datasetError}</p>
               </div>
             </div>
-          ) : activeSession ? (
-            <QuizRunner
-              key={activeSession.sessionId}
-              session={activeSession}
-              bookmarks={progress.bookmarks}
-              onToggleBookmark={handleToggleBookmark}
-              onCompleteSession={handleCompleteSession}
-              onExit={() => setActiveSession(null)}
-            />
           ) : (
             <AnimatePresence mode="wait">
-              <motion.div
-                key={activeView}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.18 }}
-              >
-                {activeView === 'dashboard' ? (
-                  <DashboardView
-                    questions={questions}
-                    profile={progress.profile}
-                    attempts={progress.attempts}
-                    outcomes={progress.outcomes}
-                    bookmarkCount={bookmarkCount}
-                    isSignedIn={Boolean(user)}
-                    onNavigate={handleSelectNav}
-                    onStartOfficialDaily={startOfficialDailyShortcut}
-                    onPracticeSubject={(slug) => {
-                      const subset = questions
-                        .filter((q) => q.subjectSlug === slug && q.answerStatus !== 'dropped')
-                        .slice(0, 20);
-                      if (subset.length > 0) {
-                        startBankOrBookmarkQuiz(subset, `${SUBJECT_LABELS[slug]} Drill (20 Qs)`);
-                      } else {
-                        setBankPreset({ key: Date.now(), subject: slug, status: 'all' });
-                        setActiveView('bank');
-                      }
-                    }}
-                    onPracticeIncorrect={() => {
-                      const incorrectQs = questions
-                        .filter(
-                          (q) =>
-                            progress.outcomes[q.id] === 'incorrect' &&
-                            q.answerStatus !== 'dropped'
+              {activeSession ? (
+                <motion.div
+                  key={activeSession.sessionId}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <QuizRunner
+                    session={activeSession}
+                    bookmarks={progress.bookmarks}
+                    onToggleBookmark={handleToggleBookmark}
+                    onCompleteSession={handleCompleteSession}
+                    onExit={() => setActiveSession(null)}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={activeView}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {activeView === 'dashboard' ? (
+                    <DashboardView
+                      questions={questions}
+                      profile={progress.profile}
+                      attempts={progress.attempts}
+                      outcomes={progress.outcomes}
+                      onStartDaily={startDailySession}
+                      onStartMock={startMockSession}
+                    />
+                  ) : activeView === 'progress' ? (
+                    <ProgressView
+                      questions={questions}
+                      profile={progress.profile}
+                      attempts={progress.attempts}
+                      outcomes={progress.outcomes}
+                      bookmarkCount={bookmarkCount}
+                      onNavigate={handleSelectNav}
+                      onStartOfficialDaily={startOfficialDailyShortcut}
+                      onPracticeSubject={(slug) => {
+                        const subset = questions
+                          .filter((q) => q.subjectSlug === slug && q.answerStatus !== 'dropped')
+                          .slice(0, 20);
+                        if (subset.length > 0) {
+                          startBankOrBookmarkQuiz(subset, `${SUBJECT_LABELS[slug]} Drill (20 Qs)`);
+                        } else {
+                          setBankPreset({ key: Date.now(), subject: slug, status: 'all' });
+                          setActiveView('bank');
+                        }
+                      }}
+                      onPracticeIncorrect={() => {
+                        const incorrectQs = questions
+                          .filter(
+                            (q) =>
+                              progress.outcomes[q.id] === 'incorrect' &&
+                              q.answerStatus !== 'dropped'
+                          )
+                          .slice(0, 30);
+                        if (incorrectQs.length > 0) {
+                          startBankOrBookmarkQuiz(incorrectQs, 'Incorrect PYQ Revision');
+                        }
+                      }}
+                      onResetProgress={handleResetProgress}
+                    />
+                  ) : activeView === 'bank' ? (
+                    <PyqBankView
+                      key={bankPreset.key}
+                      questions={questions}
+                      bookmarks={progress.bookmarks}
+                      outcomes={progress.outcomes}
+                      initialSubjectFilter={bankPreset.subject}
+                      initialStatusFilter={bankPreset.status}
+                      onToggleBookmark={handleToggleBookmark}
+                      onPracticeFiltered={startBankOrBookmarkQuiz}
+                      onOpenBookmarks={() => handleSelectNav('bookmarks')}
+                    />
+                  ) : (
+                    <BookmarksView
+                      questionsById={questionsById}
+                      bookmarks={progress.bookmarks}
+                      onToggleBookmark={handleToggleBookmark}
+                      onSaveNote={handleSaveBookmarkNote}
+                      onQuizBookmarks={(items) =>
+                        startBankOrBookmarkQuiz(
+                          items.filter((q) => q.answerStatus !== 'dropped').slice(0, 50),
+                          'Bookmarked Questions Review'
                         )
-                        .slice(0, 30);
-                      if (incorrectQs.length > 0) {
-                        startBankOrBookmarkQuiz(incorrectQs, 'Incorrect PYQ Revision');
                       }
-                    }}
-                    onUpdateDailyGoal={handleUpdateDailyGoal}
-                    onResetProgress={handleResetProgress}
-                  />
-                ) : activeView === 'daily' ? (
-                  <DailyQuizView
-                    questions={questions}
-                    outcomes={progress.outcomes}
-                    attempts={progress.attempts}
-                    onStartDaily={startDailySession}
-                  />
-                ) : activeView === 'mock' ? (
-                  <MockQuizView questions={questions} onStartMock={startMockSession} />
-                ) : activeView === 'bank' ? (
-                  <PyqBankView
-                    key={bankPreset.key}
-                    questions={questions}
-                    bookmarks={progress.bookmarks}
-                    outcomes={progress.outcomes}
-                    initialSubjectFilter={bankPreset.subject}
-                    initialStatusFilter={bankPreset.status}
-                    onToggleBookmark={handleToggleBookmark}
-                    onPracticeFiltered={startBankOrBookmarkQuiz}
-                  />
-                ) : (
-                  <BookmarksView
-                    questionsById={questionsById}
-                    bookmarks={progress.bookmarks}
-                    onToggleBookmark={handleToggleBookmark}
-                    onSaveNote={handleSaveBookmarkNote}
-                    onQuizBookmarks={(items) =>
-                      startBankOrBookmarkQuiz(
-                        items.filter((q) => q.answerStatus !== 'dropped').slice(0, 50),
-                        'Bookmarked Questions Review'
-                      )
-                    }
-                    onBrowseBank={() => handleSelectNav('bank')}
-                  />
-                )}
-              </motion.div>
+                      onBrowseBank={() => handleSelectNav('bank')}
+                      onBackToProgress={() => handleSelectNav('progress')}
+                    />
+                  )}
+                </motion.div>
+              )}
             </AnimatePresence>
           )}
         </main>
 
         {!activeSession && (
-          <BottomNav
-            activeView={activeView}
-            onSelectView={handleSelectNav}
-            bookmarkCount={bookmarkCount}
-          />
+          <BottomNav activeView={activeView} onSelectView={handleSelectNav} />
         )}
       </div>
     </MotionConfig>

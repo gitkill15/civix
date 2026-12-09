@@ -30,12 +30,49 @@ import { getLocalDateKey, getYesterdayDateKey } from '../utils/quizEngine';
 
 const LOCAL_STORAGE_KEY = 'civix_pyq_local_state_v1';
 const LEGACY_LOCAL_STORAGE_KEY = 'sankalp_pyq_local_state_v1';
+const LOCAL_TOPICS_CACHE_KEY = 'civix_attempt_topics_v1';
 
 export interface AppProgressState {
   profile: UserProfileDoc;
   bookmarks: Record<string, BookmarkItem>;
   attempts: QuizAttemptRecord[];
   outcomes: OutcomesByQuestionId;
+}
+
+export function loadAttemptTopicsCache(): Record<string, string[]> {
+  try {
+    const raw = localStorage.getItem(LOCAL_TOPICS_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, string[]> = {};
+    for (const [id, list] of Object.entries(parsed)) {
+      if (Array.isArray(list)) {
+        out[id] = list.filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveAttemptTopicsToCache(attemptId: string, topics?: string[]): void {
+  if (!topics || topics.length === 0) return;
+  try {
+    const existing = loadAttemptTopicsCache();
+    existing[attemptId] = topics.slice(0, 12);
+    localStorage.setItem(LOCAL_TOPICS_CACHE_KEY, JSON.stringify(existing));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function clearAttemptTopicsCache(): void {
+  try {
+    localStorage.removeItem(LOCAL_TOPICS_CACHE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function createEmptySubjectStats(): SubjectStatsMap {
@@ -96,6 +133,13 @@ export function loadLocalProgressState(): AppProgressState {
       localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppProgressState>;
+      const topicsCache = loadAttemptTopicsCache();
+      const attempts = Array.isArray(parsed.attempts)
+        ? parsed.attempts.map((a) => ({
+            ...a,
+            topics: a.topics && a.topics.length > 0 ? a.topics : topicsCache[a.id],
+          }))
+        : [];
       return {
         profile: parsed.profile
           ? {
@@ -105,7 +149,7 @@ export function loadLocalProgressState(): AppProgressState {
             }
           : createDefaultProfile('local_guest', 'Guest Learner'),
         bookmarks: parsed.bookmarks || {},
-        attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
+        attempts,
         outcomes: parsed.outcomes || {},
       };
     }
@@ -194,6 +238,7 @@ export async function loadCloudProgressState(
     handleFirestoreError(error, OperationType.LIST, bookmarksPath);
   }
 
+  const topicsCache = loadAttemptTopicsCache();
   const attempts: QuizAttemptRecord[] = [];
   const attemptsPath = `users/${uid}/quizAttempts`;
   try {
@@ -201,8 +246,9 @@ export async function loadCloudProgressState(
     const aSnap = await getDocs(aq);
     aSnap.forEach((docSnap) => {
       const d = docSnap.data();
+      const attId = String(d.id || docSnap.id);
       attempts.push({
-        id: String(d.id || docSnap.id),
+        id: attId,
         userId: String(d.userId || uid),
         mode: (d.mode as QuizAttemptRecord['mode']) || 'daily',
         title: String(d.title || 'Practice Quiz'),
@@ -215,6 +261,7 @@ export async function loadCloudProgressState(
         totalQuestions: Number(d.totalQuestions) || 1,
         timeSpentSec: Number(d.timeSpentSec) || 0,
         negativeMarking: Boolean(d.negativeMarking),
+        topics: topicsCache[attId],
         createdAtMs: timestampToMs(d.createdAt),
       });
     });

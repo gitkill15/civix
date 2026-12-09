@@ -43,16 +43,16 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-[#05070B] flex items-center justify-center p-6">
+        <div className="min-h-screen bg-black flex items-center justify-center p-6">
           <div className="max-w-lg w-full civix-glass rounded-2xl p-8 space-y-5">
-            <h1 className="font-display text-2xl font-bold text-[#F4F7FB]">
+            <h1 className="font-display text-2xl font-bold text-[#F5F2EB]">
               Civix encountered an error
             </h1>
-            <p className="text-sm text-[#94A3B8] leading-relaxed">{friendly}</p>
+            <p className="text-sm text-[#A49F96] leading-relaxed">{friendly}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#22D3EE] text-[#05070B] rounded-xl hover:bg-[#67E8F9] transition-colors cursor-pointer"
+              className="min-h-[44px] px-5 py-2.5 text-sm font-semibold bg-[#DFB968] text-black rounded-xl hover:brightness-105 transition-all cursor-pointer"
             >
               Reload Civix
             </button>
