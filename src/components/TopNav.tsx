@@ -16,9 +16,10 @@ interface TopNavProps {
   sessionActive: boolean;
 }
 
-const NAV_ITEMS: Array<{ id: 'dashboard' | 'bank' | 'progress'; label: string }> = [
+const NAV_ITEMS: Array<{ id: 'dashboard' | 'bank' | 'articles' | 'progress'; label: string }> = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'bank', label: 'PYQ Bank' },
+  { id: 'articles', label: 'Articles' },
   { id: 'progress', label: 'Progress' },
 ];
 
@@ -34,12 +35,14 @@ export function TopNav({
   onSignOut,
   sessionActive,
 }: TopNavProps) {
-  const effectiveTab: 'dashboard' | 'bank' | 'progress' =
+  const effectiveTab: 'dashboard' | 'bank' | 'articles' | 'progress' =
     activeView === 'dashboard'
       ? 'dashboard'
       : activeView === 'bank'
         ? 'bank'
-        : 'progress';
+        : activeView === 'articles'
+          ? 'articles'
+          : 'progress';
 
   return (
     <header className="sticky top-0 z-40 pt-safe border-b border-[#93C5FD]/[0.1] bg-[#02050E]/82 backdrop-blur-2xl">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
+import { ArticlesView } from './components/ArticlesView';
 import { BookmarksView } from './components/BookmarksView';
 import { BottomNav } from './components/BottomNav';
 import { DashboardView } from './components/DashboardView';
@@ -47,6 +48,7 @@ import { SUBJECT_LABELS, loadQuestionBank } from './utils/questionParser';
 import {
   buildDailyQuizTitle,
   generateDailyQuizQuestions,
+  getHourlyQuizKey,
   getLocalDateKey,
 } from './utils/quizEngine';
 
@@ -84,6 +86,16 @@ export default function App() {
     subject: SubjectSlug | 'all';
     status: 'all' | 'unattempted' | 'incorrect' | 'correct' | 'bookmarked';
   }>({ key: 0, subject: 'all', status: 'all' });
+
+  const [dailyRefreshNonce, setDailyRefreshNonce] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem(`civix_daily_nonce_${getHourlyQuizKey()}`);
+      const parsed = saved ? Number(saved) : 0;
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   // Splash intro timer
   useEffect(() => {
@@ -305,6 +317,18 @@ export default function App() {
     };
     updateLocalAndPersist(nextState);
 
+    if (attempt.mode === 'daily' || attempt.mode === 'custom_daily') {
+      setDailyRefreshNonce((prev) => {
+        const next = prev + 1;
+        try {
+          window.localStorage.setItem(`civix_daily_nonce_${getHourlyQuizKey()}`, String(next));
+        } catch {
+          // ignore storage quota errors
+        }
+        return next;
+      });
+    }
+
     if (user) {
       try {
         await cloudRecordSession(
@@ -368,7 +392,7 @@ export default function App() {
   }
 
   function startOfficialDailyShortcut() {
-    const dateKey = getLocalDateKey();
+    const hourKey = getHourlyQuizKey();
     const defaultCfg: DailyQuizConfig = {
       questionCount: 10,
       subjectSlug: 'all',
@@ -385,11 +409,11 @@ export default function App() {
     const selected = generateDailyQuizQuestions(
       questions,
       defaultCfg,
-      dateKey,
+      hourKey,
       progress.outcomes,
-      0
+      dailyRefreshNonce
     );
-    startDailySession(selected, defaultCfg, true);
+    startDailySession(selected, defaultCfg, dailyRefreshNonce === 0);
   }
 
   function startMockSession(selected: ParsedQuestion[], config: MockQuizConfig) {
@@ -520,6 +544,7 @@ export default function App() {
                       profile={progress.profile}
                       attempts={progress.attempts}
                       outcomes={progress.outcomes}
+                      dailyRefreshNonce={dailyRefreshNonce}
                       onStartDaily={startDailySession}
                       onStartMock={startMockSession}
                     />
@@ -568,6 +593,14 @@ export default function App() {
                       onToggleBookmark={handleToggleBookmark}
                       onPracticeFiltered={startBankOrBookmarkQuiz}
                       onOpenBookmarks={() => handleSelectNav('bookmarks')}
+                    />
+                  ) : activeView === 'articles' ? (
+                    <ArticlesView
+                      onPracticePolity={() => {
+                        setBankPreset({ key: Date.now(), subject: 'polity', status: 'all' });
+                        setActiveView('bank');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
                     />
                   ) : (
                     <BookmarksView

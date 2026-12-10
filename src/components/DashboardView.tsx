@@ -25,11 +25,12 @@ import type {
 } from '../types/pyq';
 import { SUBJECT_LABELS, SUBJECT_SLUGS } from '../utils/questionParser';
 import {
-  formatCountdownHMS,
+  formatCountdownMS,
   generateDailyQuizQuestions,
   generateMockQuizQuestions,
+  getHourlyQuizKey,
   getLocalDateKey,
-  getMsUntilMidnight,
+  getMsUntilNextHour,
   isOfficialDailyDefaultConfig,
 } from '../utils/quizEngine';
 
@@ -38,6 +39,7 @@ interface DashboardViewProps {
   profile: UserProfileDoc;
   attempts: QuizAttemptRecord[];
   outcomes: OutcomesByQuestionId;
+  dailyRefreshNonce: number;
   onStartDaily: (
     selected: ParsedQuestion[],
     config: DailyQuizConfig,
@@ -72,11 +74,13 @@ export function DashboardView({
   profile,
   attempts,
   outcomes,
+  dailyRefreshNonce,
   onStartDaily,
   onStartMock,
 }: DashboardViewProps) {
   const [dateKey, setDateKey] = useState(() => getLocalDateKey());
-  const [msLeft, setMsLeft] = useState(() => getMsUntilMidnight());
+  const [hourKey, setHourKey] = useState(() => getHourlyQuizKey());
+  const [msLeft, setMsLeft] = useState(() => getMsUntilNextHour());
 
   const [dailySheetOpen, setDailySheetOpen] = useState(false);
   const [mockSheetOpen, setMockSheetOpen] = useState(false);
@@ -99,29 +103,34 @@ export function DashboardView({
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const nextDate = getLocalDateKey();
+      const now = Date.now();
+      const nextDate = getLocalDateKey(new Date(now));
+      const nextHour = getHourlyQuizKey(now);
       if (nextDate !== dateKey) {
         setDateKey(nextDate);
+      }
+      if (nextHour !== hourKey) {
+        setHourKey(nextHour);
         setRefreshNonce(0);
       }
-      setMsLeft(getMsUntilMidnight());
+      setMsLeft(getMsUntilNextHour(now));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [dateKey]);
+  }, [dateKey, hourKey]);
 
   const todayOfficialAttempt = useMemo(
-    () => attempts.find((a) => a.mode === 'daily' && a.dateKey === dateKey),
+    () =>
+      attempts.find(
+        (a) => (a.mode === 'daily' || a.mode === 'custom_daily') && a.dateKey === dateKey
+      ),
     [attempts, dateKey]
   );
 
-  const officialDailyQuestions = useMemo(
-    () => generateDailyQuizQuestions(questions, DEFAULT_DAILY_CONFIG, dateKey, outcomes, 0),
-    [questions, dateKey, outcomes]
-  );
+  const effectiveDailyNonce = dailyRefreshNonce + refreshNonce;
 
   const customDailyQuestions = useMemo(
-    () => generateDailyQuizQuestions(questions, dailyConfig, dateKey, outcomes, refreshNonce),
-    [questions, dailyConfig, dateKey, outcomes, refreshNonce]
+    () => generateDailyQuizQuestions(questions, dailyConfig, hourKey, outcomes, effectiveDailyNonce),
+    [questions, dailyConfig, hourKey, outcomes, effectiveDailyNonce]
   );
 
   const availableTopics = useMemo(() => {
@@ -208,7 +217,7 @@ export function DashboardView({
       ? profile.displayName.split(' ')[0]
       : '';
 
-  const isDailyDefault = isOfficialDailyDefaultConfig(dailyConfig) && refreshNonce === 0;
+  const isDailyDefault = isOfficialDailyDefaultConfig(dailyConfig) && effectiveDailyNonce === 0;
   const paperCount = yearCounts.get(selectedYearPaper) || 100;
 
   return (
@@ -226,7 +235,7 @@ export function DashboardView({
             {firstName ? `, ${firstName}` : ''}
           </h1>
           <p className="text-xs sm:text-sm text-[#A49F96] mt-1 font-mono-tabular">
-            Daily refresh in {formatCountdownHMS(msLeft)}
+            Quiz refresh in {formatCountdownMS(msLeft)}
           </p>
         </div>
 
@@ -251,7 +260,10 @@ export function DashboardView({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-          className="civix-glass-blue rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+          onClick={() => {
+            if (questions.length > 0) setDailySheetOpen(true);
+          }}
+          className="civix-glass-blue rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[240px] sm:min-h-[270px] space-y-6 cursor-pointer"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -262,12 +274,13 @@ export function DashboardView({
                 <span className="inline-flex items-center gap-1.5 text-xs font-mono-tabular text-[#34D399]">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
-                    Done ({todayOfficialAttempt.correctCount}/{todayOfficialAttempt.totalQuestions})
+                    Last: {todayOfficialAttempt.correctCount}/{todayOfficialAttempt.totalQuestions}
                   </span>
                 </span>
               ) : (
                 <span className="text-xs font-mono-tabular text-[#60A5FA]">
-                  10 PYQs · 12 min
+                  {dailyConfig.questionCount} PYQs ·{' '}
+                  {dailyConfig.timed ? `${dailyConfig.minutesLimit} min` : 'Untimed'}
                 </span>
               )}
             </div>
@@ -275,9 +288,6 @@ export function DashboardView({
             <h2 className="font-display text-2xl sm:text-[28px] font-bold text-[#F5F2EB] leading-tight">
               Daily Quiz
             </h2>
-            <p className="text-sm text-[#A49F96] leading-relaxed">
-              Today&apos;s refreshed 10-question UPSC Prelims set with instant answer keys.
-            </p>
           </div>
 
           <div className="flex items-center gap-2.5 pt-2">
@@ -285,24 +295,15 @@ export function DashboardView({
               type="button"
               whileTap={{ scale: 0.96 }}
               transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-              onClick={() => onStartDaily(officialDailyQuestions, DEFAULT_DAILY_CONFIG, true)}
-              disabled={officialDailyQuestions.length === 0}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDailySheetOpen(true);
+              }}
+              disabled={questions.length === 0}
               className="flex-1 min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold bg-[#2563EB] text-white rounded-2xl shadow-[0_0_26px_-6px_rgba(37,99,235,0.48)] hover:bg-[#1D4ED8] transition-all cursor-pointer disabled:opacity-40"
             >
-              <Play className="w-4 h-4 fill-current" />
-              <span>{todayOfficialAttempt ? 'Retake Daily' : 'Start Daily Quiz'}</span>
-            </motion.button>
-
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-              onClick={() => setDailySheetOpen(true)}
-              aria-label="Customize Daily Quiz"
-              className="min-h-[50px] min-w-[50px] px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#F5F2EB] bg-[#F5F2EB]/[0.06] border border-[#F5F2EB]/[0.14] rounded-2xl hover:bg-[#F5F2EB]/[0.1] transition-colors cursor-pointer shrink-0"
-            >
-              <SlidersHorizontal className="w-4 h-4 text-[#60A5FA]" />
-              <span className="hidden sm:inline">Customize</span>
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>{todayOfficialAttempt ? 'New Daily Quiz' : 'Start Daily Quiz'}</span>
             </motion.button>
           </div>
         </motion.div>
@@ -312,7 +313,7 @@ export function DashboardView({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, delay: 0.13, ease: [0.22, 1, 0.36, 1] }}
-          className="civix-glass-cyan rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[268px] sm:min-h-[300px] space-y-6"
+          className="civix-glass-cyan rounded-3xl p-6 sm:p-7 flex flex-col justify-between min-h-[240px] sm:min-h-[270px] space-y-6"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -387,7 +388,7 @@ export function DashboardView({
                         Customize Daily Quiz
                       </h3>
                       <p className="text-xs font-mono-tabular text-[#60A5FA]">
-                        {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownHMS(msLeft)}
+                        {matchingDailyPoolCount} matching PYQs · Refresh in {formatCountdownMS(msLeft)}
                       </p>
                     </div>
                     <button

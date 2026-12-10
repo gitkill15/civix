@@ -41,7 +41,7 @@ export interface ParsedQuestion {
   timeBucket: TimeBucket;
 }
 
-export type AppView = 'dashboard' | 'progress' | 'bank' | 'bookmarks';
+export type AppView = 'dashboard' | 'progress' | 'bank' | 'articles' | 'bookmarks';
 
 export type QuizMode = 'daily' | 'custom_daily' | 'mock' | 'bank';
 

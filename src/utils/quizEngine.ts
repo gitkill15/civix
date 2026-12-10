@@ -20,11 +20,29 @@ export function getYesterdayDateKey(date: Date = new Date()): string {
   return getLocalDateKey(prev);
 }
 
+export const ONE_HOUR_MS = 60 * 60 * 1000;
+
+export function getHourlyQuizKey(nowMs: number = Date.now()): string {
+  return String(Math.floor(nowMs / ONE_HOUR_MS));
+}
+
+export function getMsUntilNextHour(nowMs: number = Date.now()): number {
+  const nextHourStart = (Math.floor(nowMs / ONE_HOUR_MS) + 1) * ONE_HOUR_MS;
+  return Math.max(0, nextHourStart - nowMs);
+}
+
 export function getMsUntilMidnight(): number {
   const now = new Date();
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
   return Math.max(0, midnight.getTime() - now.getTime());
+}
+
+export function formatCountdownMS(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export function formatCountdownHMS(ms: number): string {
