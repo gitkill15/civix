@@ -56,6 +56,24 @@ const RAW_BASE = import.meta.env.BASE_URL || '/';
 const NORMALIZED_BASE = RAW_BASE.endsWith('/') ? RAW_BASE : `${RAW_BASE}/`;
 const LOGO_URL = `${NORMALIZED_BASE}assets/aistudio/civix_logo_1785577071764_e4c56fd8.jpg`;
 
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(() => {
     if (
@@ -141,14 +159,26 @@ export default function App() {
 
   // 2. Handle mobile redirect sign-in result if returning from Google redirect
   useEffect(() => {
-    void checkGoogleRedirectResult().catch((err) => {
-      setSyncError(formatAuthSyncError(err));
+    void withTimeout(
+      checkGoogleRedirectResult(),
+      6000,
+      'Google sign-in redirect timed out.'
+    ).catch((err) => {
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg.includes('timed out')) {
+        setSyncError(formatAuthSyncError(err));
+      }
     });
   }, []);
 
   // 3. Auth readiness gate + cloud progress loader & local-to-cloud merge
   useEffect(() => {
+    const fallbackTimer = window.setTimeout(() => {
+      setAuthReady(true);
+    }, 3000);
+
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      window.clearTimeout(fallbackTimer);
       setUser(nextUser);
       setAuthReady(true);
 
@@ -157,15 +187,21 @@ export default function App() {
         try {
           setSyncError(null);
           const localSnapshot = loadLocalProgressState();
-          const cloudState = await loadCloudProgressState(
-            nextUser.uid,
-            nextUser.displayName || nextUser.email || 'Aspirant'
-          );
-          const merged = await mergeLocalProgressIntoCloud(
-            nextUser.uid,
-            localSnapshot,
-            cloudState,
-            questionsByYear
+          const merged = await withTimeout(
+            (async () => {
+              const cloudState = await loadCloudProgressState(
+                nextUser.uid,
+                nextUser.displayName || nextUser.email || 'Aspirant'
+              );
+              return mergeLocalProgressIntoCloud(
+                nextUser.uid,
+                localSnapshot,
+                cloudState,
+                questionsByYear
+              );
+            })(),
+            15000,
+            'Cloud sync timed out. Check your connection and tap Sync again.'
           );
           setProgress(merged);
           saveLocalProgressState(merged);
@@ -178,7 +214,10 @@ export default function App() {
         setProgress(loadLocalProgressState());
       }
     });
-    return () => unsub();
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsub();
+    };
   }, [questionsByYear]);
 
   function updateLocalAndPersist(nextState: AppProgressState) {
@@ -191,7 +230,11 @@ export default function App() {
     try {
       setSyncError(null);
       setIsSyncing(true);
-      await signInWithGoogle();
+      await withTimeout(
+        signInWithGoogle(),
+        35000,
+        'Google Sign-In did not complete in time. Please allow pop-ups in iPhone Safari settings or tap Sync again.'
+      );
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
@@ -211,15 +254,21 @@ export default function App() {
     try {
       setSyncError(null);
       const localSnapshot = loadLocalProgressState();
-      const cloudState = await loadCloudProgressState(
-        user.uid,
-        user.displayName || user.email || 'Aspirant'
-      );
-      const merged = await mergeLocalProgressIntoCloud(
-        user.uid,
-        localSnapshot,
-        cloudState,
-        questionsByYear
+      const merged = await withTimeout(
+        (async () => {
+          const cloudState = await loadCloudProgressState(
+            user.uid,
+            user.displayName || user.email || 'Aspirant'
+          );
+          return mergeLocalProgressIntoCloud(
+            user.uid,
+            localSnapshot,
+            cloudState,
+            questionsByYear
+          );
+        })(),
+        15000,
+        'Cloud sync timed out. Check your internet connection and tap Sync again.'
       );
       setProgress(merged);
       saveLocalProgressState(merged);
@@ -461,7 +510,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen flex flex-col bg-black text-[#F1F5F9] overflow-x-hidden">
+      <div className="relative min-h-screen flex flex-col bg-black text-[#F1F5F9] overflow-x-clip">
         <AmbientBackdrop />
 
         <AnimatePresence>{showSplash && <SplashScreen logoUrl={LOGO_URL} />}</AnimatePresence>

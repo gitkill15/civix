@@ -45,7 +45,7 @@ export function TopNav({
           : 'progress';
 
   return (
-    <header className="sticky top-0 z-40 pt-safe border-b border-[#93C5FD]/[0.1] bg-[#02050E]/82 backdrop-blur-2xl">
+    <header className="sticky top-0 z-40 pt-safe-header border-b border-[#93C5FD]/[0.1] bg-[#02050E]/85 backdrop-blur-2xl">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Left Zone: Exact Civix Brand Logo + Wordmark */}
         <motion.button

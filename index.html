@@ -10,6 +10,21 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Civix" />
+    <script>
+      (function () {
+        try {
+          var isStandalone =
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true;
+          var isIOS =
+            /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+          if (isStandalone && (isIOS || window.innerWidth <= 767)) {
+            document.documentElement.classList.add('civix-standalone-ios');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/jpeg" href="./assets/aistudio/civix_logo_1785577071764_e4c56fd8.jpg" />
     <link rel="apple-touch-icon" href="./assets/aistudio/civix_logo_1785577071764_e4c56fd8.jpg" />
     <title>Civix — UPSC Prelims Practice</title>

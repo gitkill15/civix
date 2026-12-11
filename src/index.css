@@ -19,7 +19,7 @@
     background-color: #000000;
     color: #F5F2EB;
     font-family: var(--font-sans);
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -58,6 +58,27 @@
 /* Safe-area utility helpers for Dynamic Island and home indicator */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pt-safe-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (display-mode: standalone) and (max-width: 767px) {
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 0px), 58px);
+  }
+  .pt-safe-header {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 60px) + 6px);
+  }
+}
+
+html.civix-standalone-ios .pt-safe {
+  padding-top: max(env(safe-area-inset-top, 0px), 58px);
+}
+
+html.civix-standalone-ios .pt-safe-header {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 60px) + 6px);
 }
 
 .pb-safe {

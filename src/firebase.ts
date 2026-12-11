@@ -2,30 +2,58 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   getAuth,
   getRedirectResult,
-  setPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  type Auth,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+function createFirestore(): Firestore {
+  try {
+    // Auto-detect long-polling prevents WebChannel hangs on iOS Safari / standalone PWAs
+    return initializeFirestore(
+      app,
+      { experimentalAutoDetectLongPolling: true },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+function createAuth(): Auth {
+  try {
+    // Prefer synchronous browserLocalPersistence first so iOS standalone PWAs don't hang on IndexedDB
+    return initializeAuth(app, {
+      persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
+export const db = createFirestore();
+export const auth = createAuth();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-if (typeof window !== 'undefined') {
-  void setPersistence(auth, browserLocalPersistence).catch(() => {
-    // Fallback to Firebase default persistence if local persistence is restricted
-  });
-}
-
-function isStandaloneMobileApp(): boolean {
+export function isStandaloneMobileApp(): boolean {
   if (typeof window === 'undefined') return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
   return (
@@ -34,20 +62,17 @@ function isStandaloneMobileApp(): boolean {
 }
 
 export async function signInWithGoogle() {
-  // In iOS/Android Home Screen standalone mode, popups fail; use full redirect flow
-  if (isStandaloneMobileApp()) {
-    return signInWithRedirect(auth, googleProvider);
-  }
-
+  // Always try signInWithPopup first—including inside iOS Home Screen standalone web apps,
+  // where cross-origin signInWithRedirect stalls or loses isolated WebApp storage.
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err) {
     const code = (err as { code?: string })?.code || '';
     if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      code === 'auth/web-storage-unsupported' ||
-      code === 'auth/internal-error'
+      !isStandaloneMobileApp() &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/web-storage-unsupported')
     ) {
       return signInWithRedirect(auth, googleProvider);
     }
@@ -61,17 +86,29 @@ export async function checkGoogleRedirectResult() {
 
 export function formatAuthSyncError(err: unknown): string {
   const code = (err as { code?: string })?.code || '';
-  const msg = err instanceof Error ? err.message : 'Unable to sync with Google.';
+  let msg = err instanceof Error ? err.message : 'Unable to sync with Google.';
+
+  if (msg.startsWith('{') && msg.includes('"error"')) {
+    try {
+      const parsed = JSON.parse(msg) as { error?: string };
+      if (parsed.error) msg = parsed.error;
+    } catch {
+      // keep original message
+    }
+  }
 
   if (code === 'auth/unauthorized-domain') {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
     return `Domain "${host}" is not authorized for Google Sign-In. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
   }
   if (code === 'auth/popup-blocked') {
-    return 'Popup was blocked by your mobile browser. Allow popups or tap Sync again to use redirect sign-in.';
+    return 'Sign-in window was blocked by iOS. In iPhone Settings → Safari, disable "Block Pop-ups" and tap Sync again.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Network error while syncing. Check your internet connection and try again.';
+  }
+  if (code === 'auth/operation-not-supported-in-this-environment') {
+    return 'Google Sign-In popup is restricted in this view. Open the site in Safari to sign in, or continue practicing locally.';
   }
   return msg;
 }
